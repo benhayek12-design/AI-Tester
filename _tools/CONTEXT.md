@@ -16,5 +16,6 @@ Run everything from the workspace root. Python 3.10+, `pip install -r requiremen
 | `generators.py` | builds long-context prompts from a seed |
 | `common.py` | paths, config, frontmatter files, answer extraction |
 | `selftest.py` | the whole pipeline with mock models and a fake overheating GPU, in a temp copy |
+| `report.py` | builds `stages/05_leaderboard/output/report.html`: charts, headline numbers, no long text |
 | `archive_run.py` | moves every stage's output to `_archive/<date>-<name>/` for a fresh round |
 | `links.py` | checks every link and contract input path resolves (from icm-architect, MIT) |

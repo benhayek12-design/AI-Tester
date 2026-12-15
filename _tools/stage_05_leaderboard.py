@@ -18,7 +18,8 @@ def fmt(v, scale=100, digits=0):
     return "-" if v is None else f"{v * scale:.{digits}f}"
 
 
-def run(args, cfg) -> bool:
+def gather(cfg) -> dict:
+    """Every number the leaderboard and the report show, computed once."""
     tests = list_tests()
     cats = sorted({t.category for t in tests})
     weights = {c: float((cfg.get("category_weights") or {}).get(c, 1)) for c in cats}
@@ -70,6 +71,12 @@ def run(args, cfg) -> bool:
         })
     rows.sort(key=lambda r: -1 if r["overall"] is None else r["overall"], reverse=True)
 
+    return {"tests": tests, "cats": cats, "weights": weights, "models": models, "rows": rows}
+
+
+def run(args, cfg) -> bool:
+    g = gather(cfg)
+    tests, cats, weights, models, rows = g["tests"], g["cats"], g["weights"], g["models"], g["rows"]
     short = {c: c.replace("-", " ").title() for c in cats}
     md = ["# Leaderboard", "",
           f"Generated {datetime.now():%Y-%m-%d %H:%M} by `python _tools/run_all.py --stage leaderboard`. Do not edit by hand.",
@@ -129,5 +136,11 @@ def run(args, cfg) -> bool:
            else "no scores" if not rows else "leaderboard is incomplete")
     first = write_check(OUT_LEADERBOARD, ok, why, gaps)
     print(f"  leaderboard: {len(rows)} contestants -> stages/05_leaderboard/output/leaderboard.md")
+    try:
+        import report
+        report.build(cfg)
+        print("  report: stages/05_leaderboard/output/report.html")
+    except Exception as e:  # noqa: BLE001 - the report is a view; it must not fail the stage
+        print(f"  report not built: {type(e).__name__}: {e}")
     print("  check: " + first)
     return first == "pass"

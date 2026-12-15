@@ -17,6 +17,7 @@ Do NOT load: test prompts, rubrics, the review queue.
 - `leaderboard.md` -> `output/`: overall table, speed and reliability, human-review agreement.
 - `results-by-test.md` -> `output/`: every test x every contestant.
 - `leaderboard.csv` -> `output/`: the same, for spreadsheets.
+- `report.html` -> `output/`: the visual report (charts and headline numbers, one self-contained file), built by `_tools/report.py`.
 - `check.md` -> `output/`
 
 ## Check

@@ -77,6 +77,9 @@ def main() -> int:
         board = tmp / "stages" / "05_leaderboard" / "output" / "leaderboard.md"
         if not board.exists() or "Mock Perfect" not in board.read_text(encoding="utf-8"):
             problems.append("no leaderboard")
+        report = tmp / "stages" / "05_leaderboard" / "output" / "report.html"
+        if not report.exists() or "Overall ranking" not in report.read_text(encoding="utf-8"):
+            problems.append("no report.html")
         queue = tmp / "stages" / "04_review" / "output" / "review-queue.md"
         if not queue.exists():
             problems.append("no review queue")
@@ -90,7 +93,7 @@ def main() -> int:
                 print("  - " + p)
             return 1
         print(f"SELFTEST PASSED: {len(common.list_tests())} tests, reference answers all score 100, "
-              "GPU guard cut off, cooled and recovered, leaderboard and review queue built, all links resolve.")
+              "GPU guard cut off, cooled and recovered, leaderboard, report and review queue built, all links resolve.")
         return 0
     finally:
         if "--keep" not in sys.argv:

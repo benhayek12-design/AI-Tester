@@ -180,6 +180,7 @@
     </details>
   </div>
   <div id="emptyHint"></div>
+  <div id="reportHint"></div>
   <h2>Progress</h2>
   <div class="steps" id="steps"></div>
   <div id="stepInfo"></div>
@@ -209,6 +210,7 @@
 <!-- RESULTS -->
 <section id="results">
   <div class="row"><div class="grow"><h1>Results</h1></div>
+    <button class="b main" onclick="openReport()">Open report</button>
     <a onclick="openFile('stages/05_leaderboard/output/results-by-test.md')">Per test</a><span class="muted">·</span>
     <a onclick="openFile('stages/05_leaderboard/output/leaderboard.csv')">CSV</a><span class="muted">·</span>
     <a onclick="openFile('stages/02_run/output/_logs/run-log.md')">Run log</a><span class="muted">·</span>
@@ -281,6 +283,8 @@ async function refresh() {
   const on = OV.contestants.filter(c => c.enabled), loc = on.filter(c => c.local).length;
   const judge = {claude_code: "Claude (subscription)", anthropic: "Claude (API)"}[OV.judge.provider] || OV.judge.provider;
   $("#facts").textContent = `${on.length} model${on.length === 1 ? "" : "s"} on (${on.length - loc} cloud, ${loc} local) · ${OV.n_tests} tests · judge: ${judge}`;
+  $("#reportHint").innerHTML = OV.has_leaderboard ? `<div class="card row" style="margin-top:16px"><div class="grow"><b>Report ready</b>
+    <div class="muted small">Charts and headline numbers from the latest results.</div></div><button class="b main" onclick="openReport()">Open report</button></div>` : "";
   $("#emptyHint").innerHTML = on.length ? "" : `<div class="card empty" style="margin-top:16px">No models are switched on yet. <a onclick="tab('models')">Choose models</a> to get started.</div>`;
   const names = {contestants: "Contestants", run: "Answers", score: "Scores", review: "Spot-check sample", leaderboard: "Leaderboard"};
   $("#steps").innerHTML = OV.stages.map((s, i) => `<div class="step ${s.state.replace(" ", "")} ${selStep === i ? "sel" : ""}" onclick="pickStep(${i})">
@@ -489,7 +493,9 @@ function renderScripts() {
     <div class="cmdrow"><pre class="cmd">${esc(s.cmd)}</pre><button class="b ghost" onclick='copy(${J(s.cmd)})'>Copy</button></div></div>`).join("")
     + `<p class="muted small">Run commands from the AI-Tester folder. On Windows, use <code>py</code> instead of <code>python</code>. The stage scripts (<code>_tools/stage_0*.py</code>) are run by run_all.py; <a onclick="openFile('_tools/CONTEXT.md')">what each file in _tools does</a>.</p>`;
 }
+function openReport() { window.open("/report", "_blank", "noopener"); }
 function runScript(kind) {
+  if (kind === "report") return openReport();
   if (kind === "run_all") { tab("home"); $("#moreOpts").open = true; return; }
   if (kind === "archive") { const n = prompt("Name for this round (its results move to _archive/; nothing is deleted):", "round 1"); if (n) start("archive", {name: n}).then(refresh); return; }
   start(kind, {});

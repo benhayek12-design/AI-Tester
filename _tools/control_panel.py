@@ -61,6 +61,10 @@ SCRIPTS = [
     {"file": "_tools/archive_run.py", "title": "Archive this round", "kind": "archive",
      "what": "Moves every stage's output into _archive/<date>-<name>/ so the next round starts empty. Deletes nothing.",
      "cmd": 'python _tools/archive_run.py "round 1"'},
+    {"file": "_tools/report.py", "title": "Report", "kind": "report",
+     "what": "Builds the visual report (charts, headline numbers, no long text) from the latest results. "
+             "Stage 05 builds it automatically; the Results tab's Report button opens it.",
+     "cmd": "python _tools/report.py"},
     {"file": "_tools/links.py", "title": "Check links", "kind": "links",
      "what": "Checks that every link and every input path in the CONTEXT.md files still points at something.",
      "cmd": "python -I _tools/links.py"},
@@ -458,6 +462,10 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/":
                 html = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", TOKEN)
                 return self._send(200, html.encode(), "text/html")
+            if url.path == "/report":
+                import report
+                path = report.build()
+                return self._send(200, path.read_bytes(), "text/html")
             if url.path == "/api/overview":
                 return self._send(200, overview())
             if url.path == "/api/connections":

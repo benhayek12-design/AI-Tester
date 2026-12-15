@@ -39,7 +39,7 @@ A simple page on your own computer (it only listens on `127.0.0.1`) with four ta
 |---|---|
 | Home | **Run** with one button and watch progress through the five steps; *More options* picks stages, models, categories and flags, and shows the matching command |
 | Models | switch models on and off; add your LM Studio / Ollama models, Claude through your subscription, or ChatGPT through your subscription |
-| Results | the leaderboard (speed and other details fold out), per-test results, logs, and the spot-check sample to score yourself |
+| Results | **Open report** for the visual report; the leaderboard (speed and other details fold out), per-test results, logs, and the spot-check sample to score yourself |
 | Settings | the judge, API keys, the settings files, every script with its command line, and the GPU monitor |
 
 The top bar shows the GPU temperature and whether something is running; click the run status to see the live log. Everything the panel does, the command line can do too: it runs the same scripts.
@@ -120,11 +120,29 @@ stages/02_run/output/<model>/<category>/<test>.md    each raw answer + timings, 
 stages/02_run/output/_logs/                          run-log.md, gpu-temps.csv
 stages/03_score/output/<model>/<category>/<test>.md  each score: script parts, judge reasons, your human_score
 stages/04_review/output/review-queue.md              the sample for you to spot-check
-stages/05_leaderboard/output/                        leaderboard.md, results-by-test.md, leaderboard.csv
+stages/05_leaderboard/output/                        report.html, leaderboard.md, results-by-test.md, leaderboard.csv
 stages/*/output/check.md                             each stage's verdict: pass, or fail: why
 ```
 
 To start a fresh round, run `python _tools/archive_run.py "round 1"`. It moves every output into `_archive/` and deletes nothing.
+
+## The report
+
+One page of charts and headline numbers, rebuilt after every leaderboard. Open it with **Open report** in the panel, or open `stages/05_leaderboard/output/report.html` directly. It is a single file that works offline, so you can share it as it is.
+
+| Section | Shows |
+|---|---|
+| Headline | the winner, then contestants, answers, fastest model, problems, run time, answers you reviewed |
+| Overall ranking | score bars, cloud vs local |
+| Scores by category | a colour grid of every model × category, and the best model in each |
+| Speed | tokens per second; seconds per test |
+| Score vs speed | which models are both fast and good |
+| Reliability | errors, refusals, heat skips, *ran code* per model |
+| GPU temperature | the run's temperature line, with the pause and cut-off limits |
+| Hardest tests | the 8 lowest-scoring tests; every test × model folds out |
+| Judge vs you | how far your spot-check scores were from the judge's |
+
+Hover any bar or dot for exact numbers. Each chart has a *Data* table under it. Light and dark mode follow your system, and it prints cleanly.
 
 ## Judge and human review
 
