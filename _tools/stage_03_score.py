@@ -129,7 +129,7 @@ def run(args, cfg) -> bool:
     judge, judge_err = load_judge(cfg, args)
     jspec = cfg.get("judge", {})
     workers = int(jspec.get("workers", 4))
-    if jspec.get("provider") == "claude_code":
+    if jspec.get("provider") in ("claude_code", "codex"):
         workers = min(workers, 2)  # a subscription has usage limits
     print(f"  scoring {len(jobs)} answers ({'judge: ' + judge.name if judge else judge_err})")
     results = []

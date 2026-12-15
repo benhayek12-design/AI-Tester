@@ -4,7 +4,8 @@
 # Easiest: the control panel (python _tools/control_panel.py) finds your LM Studio / Ollama models and
 # adds them here, and switches contestants on and off. Comments in this file are kept.
 #
-# provider: anthropic (API key) | claude_code (your Claude subscription) | openai | gemini
+# provider: anthropic (API key) | claude_code (your Claude subscription) | codex (your ChatGPT subscription)
+#           | openai (API key) | gemini
 #           | lmstudio | ollama | openai_compatible (llama.cpp, vLLM, OpenRouter...)
 # local:    worked out for you (lmstudio, ollama, or a localhost base_url, is local). Local models run
 #           last, one at a time, under the GPU heat guard.
@@ -21,6 +22,12 @@ contestants:
     provider: claude_code      # runs through Claude Code signed in with your Claude plan: no API key,
     model: claude-opus-5-5     # plan usage limits apply. Install Claude Code and run `claude` once to sign in.
     effort: high
+    enabled: false
+
+  - name: ChatGPT (subscription)
+    provider: codex            # runs through OpenAI's Codex CLI signed in with your ChatGPT plan: no API key,
+    model: default             # plan limits apply. `default` = Codex's default model, or give a model id.
+    # effort: high             # reasoning effort, if the model supports it
     enabled: false
 
   - name: Claude Opus 5.5

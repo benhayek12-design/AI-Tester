@@ -14,7 +14,7 @@ from datetime import datetime
 from common import (FINAL_STATUSES, OUT_RUN, RETRY_STATUSES, SHARED, list_tests, read_frontmatter, response_path,
                     sha, write_check, write_frontmatter)
 from gpu_guard import GpuGuard
-from providers import ChatResult, GenerationTimeout, MockProvider, ProviderError, ThermalAbort, make_provider
+from providers import ChatResult, GenerationTimeout, MockProvider, ProviderError, ThermalAbort, make_provider, SUBSCRIPTION_PROVIDERS
 from stage_01_contestants import ready_contestants, select
 import context_window
 import toolsim
@@ -186,15 +186,19 @@ def run(args, cfg) -> bool:
         providers = {c["slug"]: make_provider(c, defaults) for c in cloud}
         workers = int(args.cloud_workers or defaults.get("cloud_workers", 4))
         say(f"Cloud models: {len(jobs_cloud)} answers, {workers} at a time")
-        # A subscription (claude_code) has usage limits: by default 2 of its answers at once, across its models.
+        # A subscription (claude_code, codex) has usage limits: by default 2 of its answers at once,
+        # shared by all models on that subscription.
         limits: dict = {}
+
+        def limit_key(c):
+            return c["provider"] if c["provider"] in SUBSCRIPTION_PROVIDERS else c["slug"]
+
         for c in cloud:
-            key = c["provider"] if c["provider"] == "claude_code" else c["slug"]
-            n = int(c.get("max_parallel", 2 if c["provider"] == "claude_code" else workers))
-            limits.setdefault(key, threading.Semaphore(n))
+            n = int(c.get("max_parallel", 2 if c["provider"] in SUBSCRIPTION_PROVIDERS else workers))
+            limits.setdefault(limit_key(c), threading.Semaphore(n))
 
         def limited(c, t):
-            with limits[c["provider"] if c["provider"] == "claude_code" else c["slug"]]:
+            with limits[limit_key(c)]:
                 return run_one(c, providers[c["slug"]], t, system, cfg, None, args)
 
         with ThreadPoolExecutor(max_workers=workers) as pool:

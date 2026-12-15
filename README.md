@@ -33,19 +33,16 @@ On Windows you can double-click `control-panel.bat` instead; on macOS, `control-
 
 ### The control panel
 
-A simple page on your own computer (it only listens on `127.0.0.1`), with buttons for everything:
+A simple page on your own computer (it only listens on `127.0.0.1`) with four tabs:
 
 | Tab | What you do there |
 |---|---|
-| Home | **Run everything** with one button, see each stage's pass/fail, run one stage on its own |
-| Models | switch contestants on and off; **find your LM Studio / Ollama models** and add them with one click; add Claude through your subscription; see what is connected |
-| Run | pick stages, models, categories, tests and options; it shows the matching command line |
-| Review | read the sampled answers, give your 0-10 score, and see the judge's reasons |
-| Results | the leaderboard, per-test results, the run log and the GPU log |
-| Scripts | every important script: what it does, its command (copy button), and a Run button |
-| Settings | edit models.yaml, competition.yaml and safety.yaml (checked before saving); save API keys to `.env` |
+| Home | **Run** with one button and watch progress through the five steps; *More options* picks stages, models, categories and flags, and shows the matching command |
+| Models | switch models on and off; add your LM Studio / Ollama models, Claude through your subscription, or ChatGPT through your subscription |
+| Results | the leaderboard (speed and other details fold out), per-test results, logs, and the spot-check sample to score yourself |
+| Settings | the judge, API keys, the settings files, every script with its command line, and the GPU monitor |
 
-The top bar shows the live GPU temperature and the running job, with a Stop button. The log drawer at the bottom streams the output. The command line still works for everything: the panel runs the same scripts.
+The top bar shows the GPU temperature and whether something is running; click the run status to see the live log. Everything the panel does, the command line can do too: it runs the same scripts.
 
 ### Your first run
 
@@ -53,21 +50,27 @@ The top bar shows the live GPU temperature and the running job, with a Stop butt
 2. **Keys** (only for API models). Paste them in Settings, or copy `.env.example` to `.env`. Claude through your subscription and local models need no key.
 3. **Run everything**, then read the Results tab and spot-check what you have time for in Review.
 
-## Using your Claude subscription (no API key)
+## Using your Claude or ChatGPT subscription (no API key)
 
-A Claude Pro or Max plan does not include API access: the API is a separate, pay-per-token account. To use your plan instead, AI-Tester can run Claude through **Claude Code**, Anthropic's command-line app, which signs in with your subscription:
+A Claude or ChatGPT plan does not include API access: the APIs are separate, pay-per-token accounts. To use your plans instead, AI-Tester drives each company's own command-line app, signed in with your subscription:
 
-1. Install Claude Code (see [the docs](https://code.claude.com/docs)) and run `claude` once in a terminal to sign in with your Claude account.
-2. In the panel: Models → *Add Claude through your subscription* → **Add as contestant**. To have the judge use it too, press **Use subscription for the judge**. In YAML, that is `provider: claude_code`.
+| Plan | App to install, then sign in once | Provider in models.yaml |
+|---|---|---|
+| Claude Pro / Max | Claude Code ([docs](https://code.claude.com/docs)); run `claude` and sign in | `claude_code` |
+| ChatGPT Plus / Pro | Codex CLI (`npm install -g @openai/codex`); run `codex login` and choose *Sign in with ChatGPT* | `codex` |
+
+Then in the panel go to Models, *Add a model*, and press **Add** on the Claude or ChatGPT tile. For the judge, choose *Claude via your subscription* in Settings.
 
 How it behaves:
 
-- Each answer is a `claude -p` call with Claude Code's tools switched off and the competition's own system prompt in place of Claude Code's. Claude answers like any other contestant and cannot read your files.
-- Any `ANTHROPIC_API_KEY` is hidden from those calls, so they always run on your plan, never on API billing.
-- Your plan's usage limits apply, so at most 2 subscription answers run at once (`max_parallel` to change it). A full round is about 34 Claude answers per model plus about 6 judge calls per contestant. If you hit your limit, the remaining answers are recorded as errors; run again later with **Retry errors**.
-- Claude Code reports no time-to-first-token, so that column stays empty for these models.
+- **Each answer is one run of the app**, with the competition's own instructions in place of the app's, in an empty temporary folder.
+- **API keys are hidden** from those runs, so they always bill your plan, never the API.
+- **Plan limits apply.** At most 2 answers per plan run at once (`max_parallel` to change it). A full round is about 34 answers per model, plus about 6 judge calls per contestant when the judge is on your plan. If you hit a limit, the remaining answers are recorded as errors; run again later with *Retry errors*.
+- **Claude Code** has its tools switched off completely.
+- **Codex** cannot switch its shell off. It runs read-only, with web search off and an instruction not to use tools. If a model runs a command anyway, its answer file records `commands_run` and the leaderboard's *Ran code* column counts it, so you can judge whether that is fair.
+- **No first-token time** is reported by either app, so that column stays empty for these models.
 
-If you would rather pay per token, use `provider: anthropic` with an API key, or run `ant auth login` once. If you do that inside Claude Code and it warns that its own `/login` is expiring, run `/login` first.
+If you would rather pay per token: `provider: anthropic` with an API key (or `ant auth login` once; if you do that inside Claude Code and it warns that its own `/login` is expiring, run `/login` first), or `provider: openai` with `OPENAI_API_KEY`.
 
 ## Local models: LM Studio or Ollama
 

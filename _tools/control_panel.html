@@ -3,527 +3,500 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AI-Tester control panel</title>
+<title>AI-Tester</title>
 <style>
   :root {
-    --bg: #f6f7f9; --panel: #ffffff; --ink: #1d2330; --muted: #667085; --line: #e4e7ec;
-    --accent: #3b5bdb; --accent-soft: #edf2ff; --ok: #12805c; --ok-soft: #e6f6ef;
-    --warn: #b54708; --warn-soft: #fff4e5; --bad: #c4320a; --bad-soft: #fdecea; --code: #0f1729;
-    --radius: 10px; --shadow: 0 1px 2px rgba(16,24,40,.06), 0 1px 3px rgba(16,24,40,.08);
+    --bg:#f7f7f8; --panel:#fff; --ink:#18181b; --muted:#71717a; --faint:#a1a1aa; --line:#ececef;
+    --accent:#4f46e5; --accent-soft:#eef2ff; --ok:#16a34a; --ok-soft:#ecfdf3; --warn:#d97706; --warn-soft:#fffbeb;
+    --bad:#dc2626; --bad-soft:#fef2f2; --code:#111116; --r:14px;
   }
   @media (prefers-color-scheme: dark) {
-    :root { --bg:#0f1218; --panel:#171b23; --ink:#e6e9ef; --muted:#98a2b3; --line:#2a303b;
-      --accent:#7c93ff; --accent-soft:#1e2540; --ok:#4ccf98; --ok-soft:#10261d; --warn:#f5a54a; --warn-soft:#2a1d0c;
-      --bad:#ff7a5c; --bad-soft:#2c1510; --code:#0a0d12; --shadow:none; }
+    :root { --bg:#0e0e11; --panel:#17171b; --ink:#f4f4f5; --muted:#a1a1aa; --faint:#71717a; --line:#26262c;
+      --accent:#818cf8; --accent-soft:#1e1b3a; --ok:#4ade80; --ok-soft:#0f2417; --warn:#fbbf24; --warn-soft:#2a210b;
+      --bad:#f87171; --bad-soft:#2c1213; --code:#09090b; }
   }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; padding-bottom: 48px; }
-  header { position:sticky; top:0; z-index:5; background:var(--panel); border-bottom:1px solid var(--line); }
-  .bar { max-width:1180px; margin:0 auto; display:flex; align-items:center; gap:18px; padding:10px 20px; }
-  .brand { font-weight:700; font-size:16px; letter-spacing:-.01em; white-space:nowrap; }
-  .brand span { color:var(--accent); }
-  nav { display:flex; gap:2px; flex-wrap:wrap; }
-  nav button { background:none; border:0; color:var(--muted); padding:7px 11px; border-radius:8px; font:inherit; cursor:pointer; }
-  nav button:hover { color:var(--ink); background:var(--bg); }
-  nav button.on { color:var(--accent); background:var(--accent-soft); font-weight:600; }
-  .chips { margin-left:auto; display:flex; gap:8px; align-items:center; }
-  .chip { display:inline-flex; align-items:center; gap:6px; padding:4px 10px; border-radius:999px; background:var(--bg); border:1px solid var(--line); font-size:12.5px; white-space:nowrap; }
-  .dot { width:8px; height:8px; border-radius:50%; background:var(--muted); }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:14.5px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  a { color:var(--accent); cursor:pointer; text-decoration:none; } a:hover { text-decoration:underline; }
+  code { font:12.5px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; background:var(--bg); padding:1px 5px; border-radius:5px; }
+  header { background:var(--panel); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:5; }
+  .bar { max-width:1040px; margin:0 auto; padding:12px 24px; display:flex; align-items:center; gap:28px; }
+  .brand { font-weight:700; letter-spacing:-.02em; font-size:16px; }
+  nav { display:flex; gap:4px; }
+  nav button { border:0; background:none; font:inherit; color:var(--muted); padding:6px 12px; border-radius:999px; cursor:pointer; }
+  nav button:hover { color:var(--ink); }
+  nav button.on { background:var(--ink); color:var(--panel); }
+  .status { margin-left:auto; display:flex; gap:14px; align-items:center; font-size:13px; color:var(--muted); }
+  .status span { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; cursor:default; }
+  #jobStatus { cursor:pointer; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--faint); flex:none; }
   .dot.ok { background:var(--ok); } .dot.warn { background:var(--warn); } .dot.bad { background:var(--bad); }
-  .dot.run { background:var(--accent); animation:pulse 1.2s infinite; }
-  @keyframes pulse { 50% { opacity:.35; } }
-  main { max-width:1180px; margin:0 auto; padding:22px 20px; }
+  .dot.run { background:var(--accent); animation:pulse 1.1s infinite; } @keyframes pulse { 50% { opacity:.3; } }
+  main { max-width:1040px; margin:0 auto; padding:32px 24px 120px; }
   section { display:none; } section.on { display:block; }
-  h1 { font-size:20px; margin:0 0 4px; letter-spacing:-.01em; }
-  h2 { font-size:15px; margin:26px 0 10px; }
-  .sub { color:var(--muted); margin:0 0 18px; }
-  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px; box-shadow:var(--shadow); }
-  .grid { display:grid; gap:12px; }
-  .g5 { grid-template-columns:repeat(5,1fr); } .g3 { grid-template-columns:repeat(3,1fr); } .g2 { grid-template-columns:repeat(2,1fr); }
-  @media (max-width:980px){ .g5{grid-template-columns:repeat(2,1fr);} .g3{grid-template-columns:1fr 1fr;} }
-  @media (max-width:640px){ .g5,.g3,.g2{grid-template-columns:1fr;} .chips{display:none;} }
-  .stage .num { font-size:12px; color:var(--muted); font-weight:600; letter-spacing:.04em; }
-  .stage .name { font-weight:650; margin:2px 0 8px; }
-  .stage .detail { color:var(--muted); font-size:12.5px; min-height:38px; overflow-wrap:anywhere; }
-  .stage .row { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
-  .stage .row .btn { padding:5px 9px; }
-  .badge { display:inline-block; font-size:12px; font-weight:600; padding:2px 8px; border-radius:6px; background:var(--bg); color:var(--muted); }
-  .badge.pass,.badge.done { background:var(--ok-soft); color:var(--ok); }
-  .badge.fail { background:var(--bad-soft); color:var(--bad); }
-  .badge.local { background:var(--warn-soft); color:var(--warn); } .badge.cloud { background:var(--accent-soft); color:var(--accent); }
-  button.btn, a.btn { display:inline-flex; align-items:center; gap:6px; border:1px solid var(--line); background:var(--panel); color:var(--ink);
-    padding:6px 12px; border-radius:8px; font:inherit; font-size:13px; cursor:pointer; text-decoration:none; white-space:nowrap; }
-  button.btn:hover { border-color:var(--accent); color:var(--accent); }
-  button.btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
-  button.btn.primary:hover { filter:brightness(1.08); color:#fff; }
-  button.btn.big { padding:10px 18px; font-size:14px; }
-  button.btn.danger { color:var(--bad); } button.btn.danger:hover { border-color:var(--bad); }
-  button.btn:disabled { opacity:.5; cursor:not-allowed; }
-  .hero { display:flex; flex-wrap:wrap; align-items:center; gap:16px; justify-content:space-between; }
-  .stats { display:flex; gap:26px; flex-wrap:wrap; }
-  .stat b { display:block; font-size:22px; letter-spacing:-.02em; } .stat span { color:var(--muted); font-size:12.5px; }
-  table { width:100%; border-collapse:collapse; }
-  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { font-size:12px; color:var(--muted); font-weight:600; }
-  tr:last-child td { border-bottom:0; }
-  td.n { font-variant-numeric:tabular-nums; }
-  .switch { position:relative; width:36px; height:20px; display:inline-block; }
+  h1 { font-size:22px; letter-spacing:-.02em; margin:0 0 4px; }
+  h2 { font-size:15px; margin:36px 0 12px; }
+  .lead { color:var(--muted); margin:0 0 24px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); padding:22px; }
+  .muted { color:var(--muted); } .small { font-size:13px; } .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .grow { flex:1; }
+  button.b { font:inherit; font-size:13.5px; border:1px solid var(--line); background:var(--panel); color:var(--ink); padding:7px 14px;
+    border-radius:999px; cursor:pointer; white-space:nowrap; }
+  button.b:hover { border-color:var(--ink); }
+  button.b.main { background:var(--accent); border-color:var(--accent); color:#fff; font-weight:600; }
+  button.b.main:hover { filter:brightness(1.08); }
+  button.b.big { padding:11px 24px; font-size:15px; }
+  button.b.ghost { border-color:transparent; color:var(--muted); } button.b.ghost:hover { color:var(--ink); border-color:var(--line); }
+  button.b.danger { color:var(--bad); }
+  select, input[type=text], input[type=password], input[type=number], textarea {
+    font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:8px 12px; }
+  select:focus, input:focus, textarea:focus { outline:3px solid var(--accent-soft); border-color:var(--accent); }
+  /* home */
+  .runbox { display:flex; gap:24px; align-items:center; justify-content:space-between; flex-wrap:wrap; }
+  .runbox .facts { color:var(--muted); margin-top:2px; }
+  #livebox { display:none; margin-top:18px; padding-top:16px; border-top:1px solid var(--line); }
+  #livebox .line { font:12.5px ui-monospace,Menlo,Consolas,monospace; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  details.more { margin-top:16px; } details.more > summary { cursor:pointer; color:var(--muted); font-size:13.5px; list-style:none; }
+  details.more > summary::before { content:"▸ "; } details.more[open] > summary::before { content:"▾ "; }
+  .opts { display:grid; grid-template-columns:1fr 1fr; gap:4px 32px; margin-top:16px; }
+  @media (max-width:760px) { .opts { grid-template-columns:1fr; } .status #gpuStatus { display:none; } }
+  .opts h3 { font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--faint); margin:14px 0 8px; font-weight:600; }
+  .pills { display:flex; flex-wrap:wrap; gap:6px; }
+  .pill { display:inline-flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:999px; padding:3px 11px; cursor:pointer; user-select:none; font-size:13px; }
+  .pill input { display:none; } .pill:has(input:checked) { background:var(--ink); color:var(--panel); border-color:var(--ink); }
+  label.flag { display:flex; gap:8px; align-items:baseline; padding:3px 0; cursor:pointer; font-size:13.5px; }
+  label.flag small { color:var(--muted); }
+  pre.cmd { margin:0; background:var(--code); color:#d4d4d8; padding:10px 14px; border-radius:10px; font:12.5px ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap; word-break:break-all; flex:1; }
+  .steps { display:grid; grid-template-columns:repeat(5,1fr); gap:0; margin-top:8px; }
+  @media (max-width:760px) { .steps { grid-template-columns:1fr; } }
+  .step { padding:14px 12px 12px; border-radius:12px; cursor:pointer; position:relative; }
+  .step:hover, .step.sel { background:var(--panel); box-shadow:0 0 0 1px var(--line); }
+  .step .ic { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-size:13px; font-weight:700;
+    background:var(--line); color:var(--muted); margin-bottom:8px; }
+  .step.pass .ic, .step.done .ic { background:var(--ok-soft); color:var(--ok); } .step.fail .ic { background:var(--bad-soft); color:var(--bad); }
+  .step b { display:block; font-size:13.5px; } .step span { font-size:12.5px; color:var(--muted); display:block; overflow-wrap:anywhere; }
+  #stepInfo { margin-top:8px; }
+  .empty { text-align:center; padding:28px; color:var(--muted); }
+  /* lists */
+  .list { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); }
+  .item { display:flex; align-items:center; gap:14px; padding:12px 18px; border-bottom:1px solid var(--line); }
+  .item:last-child { border-bottom:0; } .item .name { font-weight:600; } .item .sub { font-size:12.5px; color:var(--muted); }
+  .switch { position:relative; width:34px; height:20px; flex:none; }
   .switch input { opacity:0; width:0; height:0; }
   .switch span { position:absolute; inset:0; border-radius:20px; background:var(--line); transition:.15s; cursor:pointer; }
-  .switch span:before { content:""; position:absolute; width:16px; height:16px; left:2px; top:2px; border-radius:50%; background:#fff; transition:.15s; }
-  .switch input:checked + span { background:var(--accent); } .switch input:checked + span:before { transform:translateX(16px); }
-  label.opt { display:flex; gap:8px; align-items:flex-start; padding:6px 0; cursor:pointer; }
-  label.opt small { display:block; color:var(--muted); }
-  input[type=text], input[type=password], input[type=number], select, textarea {
-    font:inherit; color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:7px 10px; }
-  input:focus, select:focus, textarea:focus { outline:2px solid var(--accent-soft); border-color:var(--accent); }
-  textarea.code { width:100%; min-height:460px; font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
-  .pills { display:flex; flex-wrap:wrap; gap:6px; }
-  .pill { display:inline-flex; gap:6px; align-items:center; border:1px solid var(--line); border-radius:999px; padding:4px 10px; cursor:pointer; user-select:none; font-size:13px; }
-  .pill input { margin:0; }
-  .pill:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); }
-  pre.cmd { margin:0; background:var(--code); color:#d7def0; padding:10px 12px; border-radius:8px; font:12.5px ui-monospace,Menlo,Consolas,monospace; overflow-x:auto; white-space:pre-wrap; word-break:break-all; }
-  .cmdrow { display:flex; gap:8px; align-items:stretch; } .cmdrow pre { flex:1; }
-  .muted { color:var(--muted); } .small { font-size:12.5px; }
-  .note { background:var(--accent-soft); border-radius:var(--radius); padding:12px 14px; margin:10px 0; }
-  .note.warn { background:var(--warn-soft); }
-  .flex { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
-  .space { justify-content:space-between; }
-  /* log drawer */
-  #drawer { position:fixed; left:0; right:0; bottom:0; z-index:6; background:var(--code); color:#d7def0; border-top:1px solid #222a38; }
-  #drawer .head { display:flex; align-items:center; gap:10px; padding:8px 16px; cursor:pointer; font-size:13px; }
-  #drawer .head b { color:#fff; } #drawer .head .sp { flex:1; }
-  #drawer .head button { background:#232b3b; color:#d7def0; border:0; border-radius:6px; padding:4px 10px; font:inherit; font-size:12px; cursor:pointer; }
-  #log { display:none; height:38vh; overflow:auto; margin:0; padding:6px 16px 14px; font:12px/1.45 ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap; }
-  #drawer.open #log { display:block; }
-  .l-ok { color:#6ee7b7; } .l-bad { color:#fca5a5; } .l-gpu { color:#fcd34d; } .l-head { color:#93c5fd; font-weight:600; }
-  /* markdown */
-  .md table { margin:10px 0 18px; font-size:13px; } .md th { background:var(--bg); }
-  .md h1 { font-size:19px; } .md h2 { font-size:15.5px; margin-top:22px; }
-  .md code { background:var(--bg); padding:1px 5px; border-radius:4px; font-size:12.5px; }
-  .md a { color:var(--accent); cursor:pointer; }
-  /* review */
-  .rv { margin-bottom:12px; } .rv summary { cursor:pointer; list-style:none; display:flex; gap:12px; align-items:center; }
+  .switch span:before { content:""; position:absolute; width:16px; height:16px; left:2px; top:2px; border-radius:50%; background:#fff; transition:.15s; box-shadow:0 1px 2px rgba(0,0,0,.2); }
+  .switch input:checked + span { background:var(--ok); } .switch input:checked + span:before { transform:translateX(14px); }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  @media (max-width:860px) { .tiles { grid-template-columns:1fr; } }
+  .tile { display:flex; flex-direction:column; gap:10px; }
+  .tile .row { flex-wrap:nowrap; } .tile .row input, .tile .row select { min-width:0; }
+  .tile .head { display:flex; align-items:center; gap:8px; font-weight:650; }
+  .tile .found { max-height:220px; overflow:auto; display:flex; flex-direction:column; gap:6px; }
+  .tile .found div { display:flex; align-items:center; gap:8px; font-size:13px; }
+  .tile .found div span { flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tag { font-size:11.5px; padding:1px 8px; border-radius:999px; background:var(--bg); color:var(--muted); white-space:nowrap; }
+  .tag.ok { background:var(--ok-soft); color:var(--ok); }
+  /* results */
+  .md table { width:100%; border-collapse:collapse; font-size:13.5px; margin:6px 0 14px; }
+  .md th, .md td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  .md td:nth-child(2) { white-space:nowrap; }
+  .md th { color:var(--muted); font-weight:600; font-size:12px; } .md tr:last-child td { border-bottom:0; }
+  .md h1 { display:none; } .md h2 { font-size:14px; margin:18px 0 6px; } .md p { color:var(--muted); font-size:13px; }
+  details.fold { margin-top:10px; } details.fold > summary { cursor:pointer; color:var(--muted); font-size:13.5px; }
+  .rv { border-bottom:1px solid var(--line); } .rv:last-child { border-bottom:0; }
+  .rv summary { display:flex; gap:12px; align-items:center; padding:12px 18px; cursor:pointer; list-style:none; }
   .rv summary::-webkit-details-marker { display:none; }
-  .rv .answer { background:var(--bg); border-radius:8px; padding:12px; max-height:380px; overflow:auto; white-space:pre-wrap; font-size:13px; margin:12px 0; }
-  .crit { display:grid; grid-template-columns:150px 40px 1fr; gap:4px 10px; font-size:12.5px; margin:8px 0; }
-  /* modal */
-  #modal { position:fixed; inset:0; background:rgba(10,14,22,.55); z-index:20; display:none; align-items:center; justify-content:center; padding:24px; }
+  .rv .body { padding:0 18px 16px; }
+  .rv .answer { background:var(--bg); border-radius:10px; padding:12px 14px; max-height:360px; overflow:auto; white-space:pre-wrap; font-size:13.5px; margin-bottom:12px; }
+  .crit { display:grid; grid-template-columns:140px 44px 1fr; gap:3px 10px; font-size:13px; margin:8px 0 12px; }
+  /* settings */
+  .acc { background:var(--panel); border:1px solid var(--line); border-radius:var(--r); margin-bottom:12px; }
+  .acc > summary { padding:16px 20px; cursor:pointer; list-style:none; display:flex; align-items:center; gap:10px; font-weight:600; }
+  .acc > summary::-webkit-details-marker { display:none; } .acc > summary::after { content:"+"; color:var(--faint); font-weight:400; font-size:18px; margin-left:auto; }
+  .acc[open] > summary::after { content:"−"; } .acc > summary small { font-weight:400; color:var(--muted); }
+  .acc .in { padding:0 20px 20px; }
+  .choice { display:flex; gap:10px; align-items:flex-start; padding:10px 0; cursor:pointer; } .choice small { display:block; color:var(--muted); }
+  textarea.code { width:100%; min-height:420px; font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace; }
+  .script { display:grid; grid-template-columns:1fr auto; gap:6px 14px; padding:14px 0; border-bottom:1px solid var(--line); }
+  .script:last-child { border-bottom:0; } .script p { margin:0; grid-column:1; color:var(--muted); font-size:13px; }
+  .script .cmdrow { grid-column:1 / -1; display:flex; gap:8px; }
+  .spark { width:100%; height:56px; display:block; margin-top:8px; }
+  /* log drawer, modal, toast */
+  #drawer { position:fixed; left:0; right:0; bottom:0; z-index:6; background:var(--code); color:#d4d4d8; display:none; }
+  #drawer.has { display:block; }
+  #drawer .hd { display:flex; align-items:center; gap:10px; padding:8px 20px; font-size:13px; cursor:pointer; }
+  #drawer .hd b { color:#fff; } #drawer .hd .grow { flex:1; }
+  #drawer .hd button { background:#27272a; color:#d4d4d8; border:0; border-radius:999px; padding:4px 12px; font:inherit; font-size:12px; cursor:pointer; }
+  #log { display:none; height:36vh; overflow:auto; margin:0; padding:4px 20px 14px; font:12px/1.45 ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap; }
+  #drawer.open #log { display:block; }
+  .l-ok { color:#86efac; } .l-bad { color:#fca5a5; } .l-gpu { color:#fcd34d; } .l-head { color:#a5b4fc; font-weight:600; }
+  #modal { position:fixed; inset:0; background:rgba(9,9,11,.5); z-index:20; display:none; align-items:center; justify-content:center; padding:24px; }
   #modal.on { display:flex; }
-  #modal .box { background:var(--panel); border-radius:12px; width:min(980px,100%); max-height:88vh; display:flex; flex-direction:column; }
-  #modal .top { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--line); }
-  #modal .top b { flex:1; overflow-wrap:anywhere; } #modal .body { overflow:auto; padding:16px 20px; }
+  #modal .box { background:var(--panel); border-radius:16px; width:min(940px,100%); max-height:88vh; display:flex; flex-direction:column; }
+  #modal .top { display:flex; align-items:center; gap:10px; padding:14px 20px; border-bottom:1px solid var(--line); }
+  #modal .top b { flex:1; overflow-wrap:anywhere; font-size:13.5px; } #modal .bd { overflow:auto; padding:18px 22px; }
   #modal pre.raw { white-space:pre-wrap; font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace; margin:0; }
-  #toast { position:fixed; right:18px; bottom:64px; z-index:30; display:flex; flex-direction:column; gap:8px; }
-  #toast div { background:var(--ink); color:var(--panel); padding:10px 14px; border-radius:8px; max-width:420px; box-shadow:var(--shadow); font-size:13px; }
+  #modal .md h1 { display:block; font-size:18px; }
+  #toast { position:fixed; right:20px; bottom:70px; z-index:30; display:flex; flex-direction:column; gap:8px; }
+  #toast div { background:var(--ink); color:var(--panel); padding:10px 16px; border-radius:12px; max-width:420px; font-size:13.5px; }
   #toast div.err { background:var(--bad); color:#fff; }
-  .spark { width:100%; height:60px; display:block; }
 </style>
 </head>
 <body>
-<header>
-  <div class="bar">
-    <div class="brand">AI<span>-</span>Tester</div>
-    <nav id="nav">
-      <button data-tab="home" class="on">Home</button>
-      <button data-tab="models">Models</button>
-      <button data-tab="run">Run</button>
-      <button data-tab="review">Review</button>
-      <button data-tab="results">Results</button>
-      <button data-tab="tools">Scripts</button>
-      <button data-tab="settings">Settings</button>
-    </nav>
-    <div class="chips">
-      <span class="chip" id="gpuChip" title="GPU temperature"><span class="dot"></span><span>GPU …</span></span>
-      <span class="chip" id="jobChip"><span class="dot"></span><span>Idle</span></span>
-      <button class="btn danger" id="stopBtn" style="display:none">Stop</button>
-    </div>
+<header><div class="bar">
+  <div class="brand">AI-Tester</div>
+  <nav id="nav"><button data-tab="home" class="on">Home</button><button data-tab="models">Models</button><button data-tab="results">Results</button><button data-tab="settings">Settings</button></nav>
+  <div class="status">
+    <span id="gpuStatus" title="GPU temperature"><i class="dot"></i><em style="font-style:normal">GPU</em></span>
+    <span id="jobStatus" title="Show the log"><i class="dot"></i><em style="font-style:normal">Idle</em></span>
   </div>
-</header>
+</div></header>
 
 <main>
-  <!-- HOME -->
-  <section id="home" class="on">
-    <div class="card hero">
-      <div>
-        <h1>AI model competition</h1>
-        <p class="sub" style="margin:0">Every enabled model answers every test, then scripts and a judge score them. Cloud models run first, local models last under the GPU heat guard.</p>
-      </div>
-      <div class="flex">
-        <select id="quickModels" title="Which contestants">
-          <option value="">All enabled models</option><option value="cloud">Cloud only</option><option value="local">Local only</option>
-        </select>
-        <button class="btn primary big" id="runAll">▶ Run everything</button>
+<!-- HOME -->
+<section id="home" class="on">
+  <div class="card">
+    <div class="runbox">
+      <div><h1>Run the competition</h1><div class="facts" id="facts">…</div></div>
+      <div class="row">
+        <select id="scope"><option value="">All models</option><option value="cloud">Cloud only</option><option value="local">Local only</option></select>
+        <button class="b main big" id="runAll">Run</button>
       </div>
     </div>
-    <div class="stats" style="margin:18px 2px" id="stats"></div>
-    <h2>Pipeline</h2>
-    <div class="grid g5" id="stages"></div>
-    <div id="homeHint"></div>
-  </section>
-
-  <!-- MODELS -->
-  <section id="models">
-    <h1>Models</h1>
-    <p class="sub">Switch contestants on or off. Changes are saved to <code>_shared/models.yaml</code>, comments kept.</p>
-    <div class="card"><table id="modelTable"></table></div>
-
-    <h2>Your connections</h2>
-    <div class="grid g3" id="conns"><div class="card muted">Checking…</div></div>
-
-    <h2>Add local models</h2>
-    <div class="card">
-      <div class="flex space"><span class="muted">Models found in LM Studio (port 1234) and Ollama (port 11434). Start their servers first.</span>
-        <button class="btn" id="findLocal">↻ Look again</button></div>
-      <div id="localList" style="margin-top:10px"></div>
+    <div id="livebox">
+      <div class="row"><i class="dot run"></i><b id="liveTitle"></b><span class="grow"></span>
+        <button class="b ghost" onclick="openLog()">Show log</button><button class="b danger" id="stop">Stop</button></div>
+      <div class="line" id="liveLine"></div>
     </div>
-
-    <h2>Add Claude through your subscription</h2>
-    <div class="card">
-      <p class="muted" style="margin-top:0">Uses the Claude Code app signed in with your Claude plan: no API key, no per-token bill, but your plan's usage limits apply. Install Claude Code and sign in once by running <code>claude</code> in a terminal.</p>
-      <div class="flex">
-        <select id="ccModel">
-          <option value="claude-opus-5-5">Claude Opus 5.5</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option>
-          <option value="claude-haiku-5-5">Claude Haiku 5.5</option><option value="claude-fable-5-2">Claude Fable 5.2</option>
-        </select>
-        <button class="btn primary" id="addCC">Add as contestant</button>
-        <span class="muted small">·</span>
-        <button class="btn" id="judgeSub">Use subscription for the judge</button>
-        <button class="btn" id="judgeApi">Use API key for the judge</button>
+    <details class="more" id="moreOpts"><summary>More options</summary>
+      <div class="opts">
+        <div><h3>Stages</h3><div class="pills" id="optStages"></div>
+          <h3>Models <span class="muted" style="text-transform:none;letter-spacing:0">(none = all switched on)</span></h3><div class="pills" id="optModels"></div>
+          <h3>Categories <span class="muted" style="text-transform:none;letter-spacing:0">(none = all)</span></h3><div class="pills" id="optCats"></div>
+          <h3>Specific tests</h3><input type="text" id="optTests" placeholder="e.g. puzzles/maze, coding/lru-cache" style="width:100%"></div>
+        <div><h3>Options</h3><div id="optFlags"></div></div>
       </div>
-      <p class="small muted" id="judgeNow"></p>
-    </div>
-  </section>
+      <div class="row" style="margin-top:16px"><pre class="cmd" id="cmd"></pre><button class="b" onclick="copy($('#cmd').textContent)">Copy</button><button class="b main" id="runCustom">Run these</button></div>
+    </details>
+  </div>
+  <div id="emptyHint"></div>
+  <h2>Progress</h2>
+  <div class="steps" id="steps"></div>
+  <div id="stepInfo"></div>
+</section>
 
-  <!-- RUN -->
-  <section id="run">
-    <h1>Run</h1>
-    <p class="sub">Pick exactly what to run. Finished answers are never asked again, so you can stop and continue any time.</p>
-    <div class="grid g2">
-      <div class="card">
-        <h2 style="margin-top:0">Stages</h2>
-        <div class="pills" id="optStages"></div>
-        <h2>Contestants</h2>
-        <div class="pills" id="optModels"></div>
-        <h2>Categories <span class="muted small">(none ticked = all)</span></h2>
-        <div class="pills" id="optCats"></div>
-        <h2>Specific tests <span class="muted small">(optional, comma separated)</span></h2>
-        <input type="text" id="optTests" placeholder="e.g. puzzles/maze, coding/lru-cache" style="width:100%">
-      </div>
-      <div class="card">
-        <h2 style="margin-top:0">Options</h2>
-        <div id="optFlags"></div>
-        <label class="opt">Cloud answers at once <input type="number" id="optWorkers" min="1" max="16" placeholder="4" style="width:70px"></label>
-      </div>
-    </div>
-    <h2>Command</h2>
-    <div class="cmdrow"><pre class="cmd" id="cmdPreview"></pre><button class="btn" onclick="copy($('#cmdPreview').textContent)">Copy</button></div>
-    <div class="flex" style="margin-top:14px"><button class="btn primary big" id="runCustom">▶ Start</button></div>
-  </section>
+<!-- MODELS -->
+<section id="models">
+  <h1>Models</h1><p class="lead">Switch on the models that should compete. Changes save to <code>_shared/models.yaml</code>.</p>
+  <div class="list" id="modelList"></div>
+  <h2>Add a model</h2>
+  <div class="tiles">
+    <div class="card tile"><div class="head"><i class="dot" id="dLocal"></i>On this computer</div>
+      <div class="muted small" id="localNote">Looking for LM Studio and Ollama…</div>
+      <div class="found" id="localFound"></div>
+      <div><button class="b ghost" id="findLocal">Look again</button></div></div>
+    <div class="card tile"><div class="head"><i class="dot" id="dClaude"></i>Claude subscription</div>
+      <div class="muted small" id="claudeNote"></div>
+      <div class="row"><select id="ccModel" class="grow"><option value="claude-opus-5-5">Claude Opus 5.5</option><option value="claude-sonnet-5-5">Claude Sonnet 5.5</option><option value="claude-haiku-5-5">Claude Haiku 5.5</option><option value="claude-fable-5-2">Claude Fable 5.2</option></select>
+        <button class="b main" id="addCC">Add</button></div></div>
+    <div class="card tile"><div class="head"><i class="dot" id="dGpt"></i>ChatGPT subscription</div>
+      <div class="muted small" id="gptNote"></div>
+      <div class="row"><input type="text" id="cxModel" class="grow" placeholder="model id (blank = Codex default)"><button class="b main" id="addCX">Add</button></div></div>
+  </div>
+  <p class="muted small" style="margin-top:14px">Models paid by API key (Anthropic API, OpenAI API, Gemini, OpenRouter) are added in Settings → Settings files → models.yaml, with the key under Settings → API keys.</p>
+</section>
 
-  <!-- REVIEW -->
-  <section id="review">
-    <div class="flex space"><div><h1>Review</h1>
-      <p class="sub">A small sample of judge-scored answers. Score the ones you have time for (0-10); yours replaces the judge's. Skipped ones keep the judge's score.</p></div>
-      <div class="flex"><button class="btn" id="refreshQueue">↻ Refresh queue</button><button class="btn primary" id="rebuildBoard">Rebuild leaderboard</button></div></div>
-    <div id="reviewList"></div>
-  </section>
+<!-- RESULTS -->
+<section id="results">
+  <div class="row"><div class="grow"><h1>Results</h1></div>
+    <a onclick="openFile('stages/05_leaderboard/output/results-by-test.md')">Per test</a><span class="muted">·</span>
+    <a onclick="openFile('stages/05_leaderboard/output/leaderboard.csv')">CSV</a><span class="muted">·</span>
+    <a onclick="openFile('stages/02_run/output/_logs/run-log.md')">Run log</a><span class="muted">·</span>
+    <a onclick="openFile('stages/02_run/output/_logs/gpu-temps.csv')">GPU log</a></div>
+  <div class="card md" id="board" style="margin-top:16px"><div class="empty">No results yet. Run the competition from Home.</div></div>
+  <h2 id="rvHead">Spot-check</h2>
+  <p class="muted small" style="margin-top:-6px">A small sample of judge-scored answers. Give your own 0-10 to any you have time for; it replaces the judge's. Skipped ones keep the judge's score.</p>
+  <div class="list" id="reviewList"></div>
+  <div class="row" style="margin-top:12px"><button class="b" id="refreshQueue">Pick sample again</button><button class="b main" id="rebuild">Update leaderboard</button></div>
+</section>
 
-  <!-- RESULTS -->
-  <section id="results">
-    <div class="flex space"><h1>Results</h1>
-      <div class="flex"><button class="btn" data-file="stages/05_leaderboard/output/results-by-test.md">Results by test</button>
-        <button class="btn" data-file="stages/05_leaderboard/output/leaderboard.csv">CSV</button>
-        <button class="btn" data-file="stages/02_run/output/_logs/run-log.md">Run log</button>
-        <button class="btn" data-file="stages/02_run/output/_logs/gpu-temps.csv">GPU log</button></div></div>
-    <div class="card md" id="board"><span class="muted">No leaderboard yet: run the competition first.</span></div>
-  </section>
-
-  <!-- SCRIPTS -->
-  <section id="tools">
-    <h1>Scripts</h1>
-    <p class="sub">Every important script, what it does, and the exact command if you prefer a terminal (run from the AI-Tester folder; on Windows use <code>py</code> instead of <code>python</code>).</p>
-    <div class="grid g2" id="scriptCards"></div>
-    <h2>GPU</h2>
-    <div class="card"><div class="flex space"><span id="gpuText" class="muted">…</span><span class="muted small" id="gpuLimits"></span></div>
-      <canvas class="spark" id="spark" width="1100" height="60"></canvas></div>
-    <h2>Stage helpers (run by run_all)</h2>
-    <div class="card"><table class="small" id="helperTable"></table></div>
-  </section>
-
-  <!-- SETTINGS -->
-  <section id="settings">
-    <h1>Settings</h1>
-    <p class="sub">Edit the competition's settings files directly. They are checked before saving, and nothing is written if they are not valid YAML.</p>
-    <div class="flex" style="margin-bottom:10px">
-      <select id="cfgName"><option value="models">models.yaml: contestants</option><option value="competition">competition.yaml: judge, limits, context</option><option value="safety">safety.yaml: GPU heat limits</option></select>
-      <button class="btn primary" id="cfgSave">Save</button><span id="cfgMsg" class="muted small"></span>
-    </div>
+<!-- SETTINGS -->
+<section id="settings">
+  <h1>Settings</h1><p class="lead">Everything else, folded away until you need it.</p>
+  <details class="acc" open><summary>Judge <small id="judgeNow"></small></summary><div class="in">
+    <p class="muted small" style="margin-top:0">The judge scores writing and summaries. It never sees which model wrote an answer.</p>
+    <label class="choice"><input type="radio" name="judge" value="anthropic"><span>Claude via API key<small>Pay per use. Needs ANTHROPIC_API_KEY (below) or <code>ant auth login</code>.</small></span></label>
+    <label class="choice"><input type="radio" name="judge" value="claude_code"><span>Claude via your subscription<small>Uses Claude Code signed in with your Claude plan; plan usage limits apply.</small></span></label>
+  </div></details>
+  <details class="acc"><summary>API keys <small>only for pay-per-use models</small></summary><div class="in">
+    <p class="muted small" style="margin-top:0">Saved to <code>.env</code> in this folder (never committed to git) and never shown again. Not needed for subscriptions or local models.</p>
+    <div id="keys"></div></div></details>
+  <details class="acc"><summary>Settings files <small>models, judge, limits, GPU heat</small></summary><div class="in">
+    <div class="row" style="margin-bottom:10px"><select id="cfgName"><option value="models">models.yaml: contestants</option><option value="competition">competition.yaml: judge, limits, context window</option><option value="safety">safety.yaml: GPU heat limits</option></select>
+      <button class="b main" id="cfgSave">Save</button><span id="cfgMsg" class="muted small"></span></div>
     <textarea class="code" id="cfgText" spellcheck="false"></textarea>
-    <h2>API keys</h2>
-    <p class="muted small" style="margin-top:-4px">Saved to the <code>.env</code> file in this folder (never committed to git). Keys are never shown again here. Not needed for Claude through your subscription, nor for local models.</p>
-    <div class="card"><table id="keyTable"></table></div>
-  </section>
+    <p class="muted small">Checked before saving: nothing is written if it is not valid.</p></div></details>
+  <details class="acc"><summary>Scripts <small>every script, with its command line</small></summary><div class="in" id="scripts"></div></details>
+  <details class="acc"><summary>GPU <small id="gpuShort"></small></summary><div class="in">
+    <div class="row"><span id="gpuText" class="muted grow"></span><span class="muted small" id="gpuLimits"></span></div>
+    <canvas class="spark" id="spark" width="1000" height="56"></canvas></div></details>
+</section>
 </main>
 
-<div id="drawer">
-  <div class="head" id="drawerHead"><span>▤</span><b id="logTitle">Log</b><span id="logState" class="muted"></span><span class="sp"></span>
-    <button id="logClear" title="Hide old lines">Clear view</button><button id="logToggle">Show</button></div>
-  <pre id="log"></pre>
-</div>
-<div id="modal"><div class="box"><div class="top"><b id="mTitle"></b><button class="btn" id="mRaw">Raw</button><button class="btn" id="mClose">Close</button></div><div class="body" id="mBody"></div></div></div>
+<div id="drawer"><div class="hd" id="drawerHd"><b id="logTitle">Log</b><span id="logState" class="muted"></span><span class="grow"></span><button id="logBtn">Show</button></div><pre id="log"></pre></div>
+<div id="modal"><div class="box"><div class="top"><b id="mTitle"></b><button class="b" id="mRaw">Raw</button><button class="b" id="mClose">Close</button></div><div class="bd" id="mBody"></div></div></div>
 <div id="toast"></div>
 
 <script>
 const TOKEN = "__TOKEN__";
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-let OV = null, CONN = null, logNext = 0, jobSerial = -1, gpuHist = [];
+const J = v => esc(JSON.stringify(v));
+let OV = null, logNext = 0, jobSerial = -1, gpuHist = [], selStep = null, lastLine = "";
+const PROV = {lmstudio: "LM Studio", ollama: "Ollama", claude_code: "Claude subscription", codex: "ChatGPT subscription", anthropic: "Anthropic API",
+  openai: "OpenAI API", gemini: "Gemini API", openai_compatible: "OpenAI-compatible", mock: "test stand-in"};
 
 async function api(path, body) {
-  const opts = { headers: { "X-Token": TOKEN } };
-  if (body !== undefined) { opts.method = "POST"; opts.headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
-  const r = await fetch(path, opts); const j = await r.json().catch(() => ({}));
+  const o = { headers: { "X-Token": TOKEN } };
+  if (body !== undefined) { o.method = "POST"; o.headers["Content-Type"] = "application/json"; o.body = JSON.stringify(body); }
+  const r = await fetch(path, o), j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText); return j;
 }
-function toast(msg, err) { const d = document.createElement("div"); d.textContent = msg; if (err) d.className = "err";
-  $("#toast").appendChild(d); setTimeout(() => d.remove(), err ? 7000 : 3500); }
+function toast(m, err) { const d = document.createElement("div"); d.textContent = m; if (err) d.className = "err"; $("#toast").appendChild(d); setTimeout(() => d.remove(), err ? 7000 : 3000); }
 async function act(fn, ok) { try { const r = await fn(); if (ok) toast(ok); return r; } catch (e) { toast(e.message, true); } }
 function copy(t) { navigator.clipboard.writeText(t).then(() => toast("Copied")); }
 
 /* tabs */
-$$("#nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
-function showTab(t) { $$("#nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
+$$("#nav button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+function tab(t) {
+  $$("#nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   $$("main section").forEach(s => s.classList.toggle("on", s.id === t));
-  if (t === "models") loadConnections(); if (t === "review") loadReview(); if (t === "results") loadBoard();
-  if (t === "settings") loadCfg(); location.hash = t; }
+  if (t === "models") loadConn(); if (t === "results") { loadBoard(); loadReview(); } if (t === "settings") { loadCfg(); loadKeys(); }
+  history.replaceState(null, "", "#" + t);
+}
 
-/* overview */
+/* ---------- home ---------- */
 async function refresh() {
   OV = await api("/api/overview").catch(() => null); if (!OV) return;
-  const en = OV.contestants.filter(c => c.enabled);
-  $("#stats").innerHTML = [[OV.n_tests, "tests"], [Object.keys(OV.categories).length, "categories"],
-    [en.filter(c => !c.local).length, "cloud models on"], [en.filter(c => c.local).length, "local models on"],
-    [OV.judge.model ? ({claude_code: "subscription", anthropic: "API"}[OV.judge.provider] || OV.judge.provider) : "-", "judge: " + esc(OV.judge.model || "")]]
-    .map(([v, l]) => `<div class="stat"><b>${esc(v)}</b><span>${l}</span></div>`).join("");
-  const labels = {contestants: "Check contestants", run: "Ask every test", score: "Score answers", review: "Pick review sample", leaderboard: "Build leaderboard"};
-  $("#stages").innerHTML = OV.stages.map((s, i) => `<div class="card stage"><div class="num">0${i + 1}</div>
-    <div class="name">${labels[s.key]}</div><span class="badge ${s.state.replace(" ", "")}">${esc(s.state)}</span>
-    <div class="detail">${esc(s.detail || (s.files ? s.files + " files" : ""))}</div>
-    <div class="row"><button class="btn" onclick="runStage('${s.key}')">▶ Run</button>
-    <button class="btn" onclick="openFile('${s.contract}')">How</button>${s.state !== "not run" ? `<button class="btn" onclick="openFile('stages/${s.folder}/output/check.md')">Check</button>` : ""}</div></div>`).join("");
-  $("#homeHint").innerHTML = en.length ? "" : `<div class="note warn" style="margin-top:16px">No contestants are switched on yet. Go to <a href="#" onclick="showTab('models');return false">Models</a> to add your LM Studio models or Claude through your subscription.</div>`;
-  renderModels(); renderRunForm(); renderScripts();
-  $("#judgeNow").textContent = `Judge now: ${OV.judge.provider === "claude_code" ? "Claude via your subscription" : OV.judge.provider + " API"} (${OV.judge.model})`;
+  const on = OV.contestants.filter(c => c.enabled), loc = on.filter(c => c.local).length;
+  const judge = {claude_code: "Claude (subscription)", anthropic: "Claude (API)"}[OV.judge.provider] || OV.judge.provider;
+  $("#facts").textContent = `${on.length} model${on.length === 1 ? "" : "s"} on (${on.length - loc} cloud, ${loc} local) · ${OV.n_tests} tests · judge: ${judge}`;
+  $("#emptyHint").innerHTML = on.length ? "" : `<div class="card empty" style="margin-top:16px">No models are switched on yet. <a onclick="tab('models')">Choose models</a> to get started.</div>`;
+  const names = {contestants: "Contestants", run: "Answers", score: "Scores", review: "Spot-check sample", leaderboard: "Leaderboard"};
+  $("#steps").innerHTML = OV.stages.map((s, i) => `<div class="step ${s.state.replace(" ", "")} ${selStep === i ? "sel" : ""}" onclick="pickStep(${i})">
+    <div class="ic">${s.state === "pass" || s.state === "done" ? "✓" : s.state === "fail" ? "!" : i + 1}</div><b>${names[s.key]}</b>
+    <span>${esc(s.state === "not run" ? "not run yet" : s.state === "fail" ? "needs attention" : s.detail.split(";")[0] || "done")}</span></div>`).join("");
+  if (selStep === null) { const f = OV.stages.findIndex(s => s.state === "fail"); if (f >= 0) selStep = f; }
+  showStep(); buildOpts(); renderModels(); renderScripts();
+  $("#judgeNow").textContent = judge; $$("input[name=judge]").forEach(r => r.checked = r.value === OV.judge.provider);
+}
+function pickStep(i) { selStep = selStep === i ? null : i; refreshSteps(); }
+function refreshSteps() { $$(".step").forEach((el, i) => el.classList.toggle("sel", i === selStep)); showStep(); }
+function showStep() {
+  if (selStep === null || !OV) { $("#stepInfo").innerHTML = ""; return; }
+  const s = OV.stages[selStep];
+  $("#stepInfo").innerHTML = `<div class="card"><div class="row"><div class="grow"><b>Step ${selStep + 1}</b> <span class="muted">· ${esc(s.state)}</span>
+    <div class="muted small" style="margin-top:4px">${esc(s.detail || (s.state === "not run" ? "This step has not run yet." : s.files + " files"))}</div></div>
+    <button class="b" onclick="runStage('${s.key}')">Run this step</button>
+    ${s.state !== "not run" ? `<button class="b ghost" onclick="openFile('stages/${s.folder}/output/check.md')">Check</button>` : ""}
+    <button class="b ghost" onclick="openFile('${s.contract}')">How it works</button></div></div>`;
 }
 
-function renderModels() {
-  $("#modelTable").innerHTML = `<tr><th>On</th><th>Name</th><th>Where</th><th>Provider</th><th>Model id</th><th>Context</th><th class="n">Answers</th></tr>` +
-    (OV.contestants.map(c => `<tr><td><label class="switch"><input type="checkbox" ${c.enabled ? "checked" : ""} onchange="toggleModel('${esc(c.slug)}', this.checked)"><span></span></label></td>
-    <td><b>${esc(c.name)}</b><div class="muted small">${esc(c.slug)}${c.ready ? " · ready" : ""}</div></td>
-    <td><span class="badge ${c.local ? "local" : "cloud"}">${c.local ? "local" : "cloud"}</span></td><td>${esc(c.provider)}</td>
-    <td><code>${esc(c.model)}</code></td><td class="small">${c.local ? esc(c.context) + (c.max_context ? " (max " + c.max_context + ")" : "") : "-"}</td><td class="n">${c.answered}</td></tr>`).join("")
-    || `<tr><td colspan="7" class="muted">No contestants in models.yaml.</td></tr>`);
-}
-async function toggleModel(slug, on) { await act(() => api("/api/models/enable", {slug, enabled: on}), on ? "Switched on" : "Switched off"); refresh(); }
-
-async function loadConnections() {
-  CONN = await act(() => api("/api/connections")); if (!CONN) return;
-  const k = CONN.keys, row = (ok, title, text) => `<div class="card"><div class="flex"><span class="dot ${ok ? "ok" : "warn"}"></span><b>${title}</b></div><div class="muted small" style="margin-top:6px">${text}</div></div>`;
-  $("#conns").innerHTML = [
-    row(!!CONN.claude_cli, "Claude subscription", CONN.claude_cli ? "Claude Code found: Claude can run on your plan." : "Claude Code not found. Install it, then run <code>claude</code> once and sign in."),
-    row(CONN.lmstudio.up, "LM Studio", CONN.lmstudio.up ? `${CONN.lmstudio.models.length} models. ` + (CONN.lmstudio.rest_v1 ? "Context window is set automatically." : "Update to LM Studio 0.4+ for automatic context windows.") : "Not reachable. In LM Studio: Developer tab → Start server (port 1234)."),
-    row(CONN.ollama.up, "Ollama", CONN.ollama.up ? `${CONN.ollama.models.length} models. Context window is set automatically.` : "Not running (optional: LM Studio is enough)."),
-    row(CONN.gpu.active, "GPU heat sensor", CONN.gpu.active ? `Using ${esc(CONN.gpu.backend)}. Local runs are protected.` : "No sensor found: local models will be skipped (see README, GPU heat safety)."),
-    row(k.ANTHROPIC_API_KEY, "Anthropic API key", k.ANTHROPIC_API_KEY ? "Set." : "Not set (not needed with the subscription route)."),
-    row(k.OPENAI_API_KEY || k.GEMINI_API_KEY || k.OPENROUTER_API_KEY, "Other API keys", ["OPENAI_API_KEY","GEMINI_API_KEY","OPENROUTER_API_KEY"].map(n => `${n.split("_")[0]}: ${k[n] ? "set" : "-"}`).join(" · ")),
-  ].join("");
-  const list = (src, prov, models) => models.map(m => `<tr><td><span class="badge local">${src}</span></td><td><b>${esc(m.name)}</b><div class="muted small"><code>${esc(m.key)}</code></div></td>
-    <td class="small">${m.params ? esc(m.params) + " · " : ""}${m.size_gb ? m.size_gb + " GB" : ""}${m.max_context ? " · up to " + m.max_context.toLocaleString() + " tokens" : ""}</td>
-    <td>${m.added ? '<span class="badge done">added</span>' : `<button class="btn" onclick='addLocal(${JSON.stringify(prov)}, ${JSON.stringify(m.key)}, ${JSON.stringify(m.name)})'>+ Add</button>`}</td></tr>`).join("");
-  const rows = list("LM Studio", "lmstudio", CONN.lmstudio.models) + list("Ollama", "ollama", CONN.ollama.models);
-  $("#localList").innerHTML = rows ? `<table>${rows}</table>` : `<p class="muted">No local models found. Start LM Studio's server (Developer tab) or Ollama, then press "Look again".</p>`;
-}
-async function addLocal(provider, model, name) { await act(() => api("/api/models/add", {provider, model, name}), "Added and switched on"); refresh(); loadConnections(); }
-$("#findLocal").onclick = loadConnections;
-$("#addCC").onclick = async () => { const s = $("#ccModel"); await act(() => api("/api/models/add", {provider: "claude_code", model: s.value, name: s.selectedOptions[0].text + " (subscription)"}), "Added"); refresh(); };
-$("#judgeSub").onclick = async () => { await act(() => api("/api/judge", {provider: "claude_code"}), "Judge now uses your subscription"); refresh(); };
-$("#judgeApi").onclick = async () => { await act(() => api("/api/judge", {provider: "anthropic"}), "Judge now uses the API key"); refresh(); };
-
-/* run form */
-const FLAGS = [["dry_run", "Dry run", "Show what would be asked, ask nothing"], ["retry_errors", "Retry errors", "Ask again where the last answer was an error or timeout"],
-  ["rerun", "Ask everything again", "Overwrite existing answers"], ["rescore", "Score again", "Re-score existing answers (your human scores are kept)"],
-  ["no_judge", "Skip the judge", "Script scoring only; judged parts stay pending"], ["no_ping", "Don't test-call models", "Stage 01 lists contestants without calling them"],
-  ["keep_going", "Keep going after a failed check", "Normally the pipeline stops there"], ["no_gpu_guard", "Turn off the GPU guard", "Not advised: no heat checks for local models"]];
-let formBuilt = false;
-function renderRunForm() {
-  if (!formBuilt) {
+const FLAGS = [["dry_run", "Dry run", "show what would be asked"], ["retry_errors", "Retry errors", "ask again after errors or timeouts"],
+  ["rerun", "Ask everything again", "overwrite existing answers"], ["rescore", "Score again", "your own scores are kept"],
+  ["no_judge", "Skip the judge", "script scoring only"], ["no_ping", "Don't test-call models", "in the contestants step"],
+  ["keep_going", "Keep going after a failed step", ""], ["no_gpu_guard", "Turn off the GPU guard", "not advised"]];
+let built = false;
+function buildOpts() {
+  if (!built) {
     $("#optStages").innerHTML = ["contestants", "run", "score", "review", "leaderboard"].map(s => `<label class="pill"><input type="checkbox" name="st" value="${s}" checked>${s}</label>`).join("");
-    $("#optFlags").innerHTML = FLAGS.map(([k, t, d]) => `<label class="opt"><input type="checkbox" name="fl" value="${k}"><span>${t}<small>${d}</small></span></label>`).join("");
-    formBuilt = true;
+    $("#optFlags").innerHTML = FLAGS.map(([k, t, d]) => `<label class="flag"><input type="checkbox" name="fl" value="${k}"><span>${t} <small>${d}</small></span></label>`).join("")
+      + `<label class="flag">Cloud answers at once <input type="number" id="optWorkers" min="1" max="16" placeholder="4" style="width:64px;padding:3px 8px"></label>`;
+    built = true;
   }
   const keepM = new Set($$("input[name=md]:checked").map(i => i.value)), keepC = new Set($$("input[name=ct]:checked").map(i => i.value));
-  $("#optModels").innerHTML = OV.contestants.filter(c => c.enabled).map(c => `<label class="pill"><input type="checkbox" name="md" value="${esc(c.slug)}" ${keepM.has(c.slug) ? "checked" : ""}>${esc(c.name)}</label>`).join("") || '<span class="muted">Switch models on in the Models tab.</span>';
-  $("#optModels").insertAdjacentHTML("beforeend", '<span class="muted small" style="align-self:center">none ticked = all enabled</span>');
-  $("#optCats").innerHTML = Object.entries(OV.categories).map(([c, t]) => `<label class="pill"><input type="checkbox" name="ct" value="${c}" ${keepC.has(c) ? "checked" : ""}>${c} <span class="muted">${t.length}</span></label>`).join("");
-  $$("#run input").forEach(i => i.oninput = preview); preview();
+  $("#optModels").innerHTML = OV.contestants.filter(c => c.enabled).map(c => `<label class="pill"><input type="checkbox" name="md" value="${esc(c.slug)}" ${keepM.has(c.slug) ? "checked" : ""}>${esc(c.name)}</label>`).join("") || '<span class="muted small">No models switched on.</span>';
+  $("#optCats").innerHTML = Object.entries(OV.categories).map(([c, t]) => `<label class="pill"><input type="checkbox" name="ct" value="${c}" ${keepC.has(c) ? "checked" : ""}>${c}</label>`).join("");
+  $$("#moreOpts input").forEach(i => i.oninput = preview); preview();
 }
-function runOptions() {
-  const o = { stages: $$("input[name=st]:checked").map(i => i.value), models: $$("input[name=md]:checked").map(i => i.value),
-    category: $$("input[name=ct]:checked").map(i => i.value), tests: $("#optTests").value.replace(/\s+/g, ""), cloud_workers: $("#optWorkers").value };
+function opts() {
+  const o = {stages: $$("input[name=st]:checked").map(i => i.value), models: $$("input[name=md]:checked").map(i => i.value),
+    category: $$("input[name=ct]:checked").map(i => i.value), tests: $("#optTests").value.replace(/\s+/g, ""), cloud_workers: ($("#optWorkers") || {}).value};
   $$("input[name=fl]:checked").forEach(i => o[i.value] = true); return o;
 }
 function preview() {
-  const o = runOptions(), a = ["python _tools/run_all.py"];
+  const o = opts(), a = ["python _tools/run_all.py"];
   if (o.stages.length && o.stages.length < 5) a.push("--stage " + o.stages.join(","));
   ["models", "category"].forEach(k => o[k].length && a.push(`--${k} ${o[k].join(",")}`)); if (o.tests) a.push("--tests " + o.tests);
-  if (o.cloud_workers) a.push("--cloud-workers " + o.cloud_workers);
-  FLAGS.forEach(([k]) => o[k] && a.push("--" + k.replace(/_/g, "-"))); $("#cmdPreview").textContent = a.join(" ");
+  if (o.cloud_workers) a.push("--cloud-workers " + o.cloud_workers); FLAGS.forEach(([k]) => o[k] && a.push("--" + k.replace(/_/g, "-")));
+  $("#cmd").textContent = a.join(" ");
 }
-async function startJob(kind, options) { await act(() => api("/api/job/start", {kind, options}), "Started"); openDrawer(); pollJob(true); }
-$("#runCustom").onclick = () => { const o = runOptions(); if (!o.stages.length) return toast("Tick at least one stage", true); startJob("run_all", o); };
-$("#runAll").onclick = () => startJob("run_all", {models: $("#quickModels").value});
-function runStage(s) { startJob("run_all", {stages: [s]}); }
+async function start(kind, options) { await act(() => api("/api/job/start", {kind, options})); poll(true); }
+$("#runAll").onclick = () => start("run_all", {models: $("#scope").value});
+$("#runCustom").onclick = () => { const o = opts(); if (!o.stages.length) return toast("Pick at least one stage", true); start("run_all", o); };
+function runStage(s) { start("run_all", {stages: [s]}); }
+$("#stop").onclick = () => act(() => api("/api/job/stop", {}), "Stopping. Finished answers are kept.");
 
-/* job + log */
-function openDrawer() { $("#drawer").classList.add("open"); $("#logToggle").textContent = "Hide"; }
-$("#drawerHead").onclick = e => { if (e.target.id === "logClear") return; const o = $("#drawer").classList.toggle("open"); $("#logToggle").textContent = o ? "Hide" : "Show"; };
-$("#logClear").onclick = () => { $("#log").textContent = ""; };
-function cls(line) { if (/^=== |^\$ /.test(line)) return "l-head"; if (/\[gpu\]|GPU guard/.test(line)) return "l-gpu";
-  if (/fail|error|EXCLUDED|Traceback|SKIPPING|Stopped/i.test(line)) return "l-bad"; if (/check: pass|PASSED|^\s+ok\s|ready /.test(line)) return "l-ok"; return ""; }
-let jobTimer = null;
-async function pollJob(force) {
-  clearTimeout(jobTimer);
+/* ---------- job + log ---------- */
+function openLog() { $("#drawer").classList.add("has", "open"); $("#logBtn").textContent = "Hide"; }
+$("#drawerHd").onclick = () => { const o = $("#drawer").classList.toggle("open"); $("#logBtn").textContent = o ? "Hide" : "Show"; };
+$("#jobStatus").onclick = openLog;
+const cls = l => /^=== |^\$ /.test(l) ? "l-head" : /\[gpu\]|GPU guard/.test(l) ? "l-gpu" : /fail|error|EXCLUDED|Traceback|SKIPPING|Stopped/i.test(l) ? "l-bad" : /check: pass|PASSED|^\s+ok\s|ready /.test(l) ? "l-ok" : "";
+let timer = null, wasRunning = false;
+async function poll(force) {
+  clearTimeout(timer);
   const j = await api("/api/job?since=" + logNext).catch(() => null);
   if (j) {
-    if (j.serial !== jobSerial) { jobSerial = j.serial; logNext = 0; $("#log").textContent = ""; if (!force) { jobTimer = setTimeout(pollJob, 50); return; } }
-    if (j.lines.length) { const box = $("#log"), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+    if (j.serial !== jobSerial) { jobSerial = j.serial; logNext = 0; $("#log").textContent = ""; if (!force) { timer = setTimeout(poll, 30); return; } }
+    if (j.serial > 0) $("#drawer").classList.add("has");
+    if (j.lines.length) {
+      const box = $("#log"), end = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
       box.insertAdjacentHTML("beforeend", j.lines.map(l => `<span class="${cls(l)}">${esc(l)}</span>\n`).join(""));
-      if (atEnd) box.scrollTop = box.scrollHeight; }
+      if (end) box.scrollTop = box.scrollHeight;
+      const meaningful = j.lines.filter(l => l.trim() && !/^[\[$]/.test(l.trim())); if (meaningful.length) lastLine = meaningful.at(-1).trim();
+    }
     logNext = j.next;
     $("#logTitle").textContent = j.title || "Log";
-    $("#logState").textContent = j.running ? "running…" : (j.code === null ? "" : j.code === 0 ? "finished" : `finished (exit ${j.code})`);
-    const chip = $("#jobChip"); chip.querySelector(".dot").className = "dot " + (j.running ? "run" : j.code ? "bad" : j.code === 0 ? "ok" : "");
-    chip.lastElementChild.textContent = j.running ? j.title : "Idle"; $("#stopBtn").style.display = j.running ? "" : "none";
-    if (!j.running && window._wasRunning) refresh(); window._wasRunning = j.running;
+    $("#logState").textContent = j.running ? "running" : j.code === null ? "" : j.code === 0 ? "finished" : `stopped (exit ${j.code})`;
+    const st = $("#jobStatus"); st.querySelector(".dot").className = "dot " + (j.running ? "run" : j.code ? "bad" : j.code === 0 ? "ok" : "");
+    st.querySelector("em").textContent = j.running ? "Running" : j.code === null ? "Idle" : j.code === 0 ? "Finished" : "Stopped";
+    $("#livebox").style.display = j.running ? "block" : "none"; $("#liveTitle").textContent = j.title; $("#liveLine").textContent = lastLine;
+    $("#runAll").disabled = $("#runCustom").disabled = j.running;
+    if (!j.running && wasRunning) { refresh(); if ($("#results").classList.contains("on")) { loadBoard(); loadReview(); } }
+    wasRunning = j.running;
   }
-  jobTimer = setTimeout(pollJob, j && j.running ? 1000 : 4000);
+  timer = setTimeout(poll, j && j.running ? 1000 : 4000);
 }
-$("#stopBtn").onclick = () => act(() => api("/api/job/stop", {}), "Stopping (finished answers are kept)");
 
-/* gpu */
+/* ---------- gpu ---------- */
 async function pollGpu() {
-  const g = await api("/api/gpu").catch(() => null); const chip = $("#gpuChip");
+  const g = await api("/api/gpu").catch(() => null), st = $("#gpuStatus");
   if (g && g.active && g.ok && g.temp_c != null) {
-    const t = g.temp_c, state = t >= g.critical_c ? "bad" : t >= g.warn_c ? "warn" : "ok";
-    chip.querySelector(".dot").className = "dot " + state; chip.lastElementChild.textContent = `GPU ${Math.round(t)}°C`;
-    gpuHist.push(t); if (gpuHist.length > 120) gpuHist.shift(); drawSpark(g);
-    $("#gpuText").textContent = `${Math.round(t)}°C` + (g.power_w ? ` · ${Math.round(g.power_w)} W` : "") + (g.mem_total_mb ? ` · VRAM ${Math.round(g.mem_used_mb)}/${Math.round(g.mem_total_mb)} MB` : "") + ` · sensor: ${g.backend}`;
-    $("#gpuLimits").textContent = `warn ${g.warn_c}° · pause ${g.pause_c}° · cut-off ${g.critical_c}°`;
-  } else { chip.querySelector(".dot").className = "dot"; chip.lastElementChild.textContent = g && g.active ? "GPU ?" : "No GPU sensor";
-    $("#gpuText").textContent = g && g.active ? "Sensor did not answer." : "No GPU temperature sensor found on this computer."; }
+    const t = g.temp_c, s = t >= g.critical_c ? "bad" : t >= g.warn_c ? "warn" : "ok";
+    st.querySelector(".dot").className = "dot " + s; st.querySelector("em").textContent = `GPU ${Math.round(t)}°C`;
+    gpuHist.push(t); if (gpuHist.length > 120) gpuHist.shift(); spark(g);
+    $("#gpuText").textContent = `${Math.round(t)}°C` + (g.power_w ? ` · ${Math.round(g.power_w)} W` : "") + (g.mem_total_mb ? ` · VRAM ${Math.round(g.mem_used_mb)} / ${Math.round(g.mem_total_mb)} MB` : "") + ` · sensor: ${g.backend}`;
+    $("#gpuLimits").textContent = `warn ${g.warn_c}° · pause ${g.pause_c}° · cut-off ${g.critical_c}°`; $("#gpuShort").textContent = `${Math.round(t)}°C now`;
+  } else {
+    st.querySelector(".dot").className = "dot"; st.querySelector("em").textContent = g && g.active ? "GPU ?" : "No GPU sensor";
+    $("#gpuText").textContent = g && g.active ? "The sensor did not answer." : "No GPU temperature sensor found: local models will be skipped (see README)."; $("#gpuShort").textContent = "no sensor";
+  }
   setTimeout(pollGpu, 5000);
 }
-function drawSpark(g) {
-  const c = $("#spark"), x = c.getContext("2d"), W = c.width, H = c.height; x.clearRect(0, 0, W, H);
-  const lo = 30, hi = 100, y = v => H - (v - lo) / (hi - lo) * H;
-  [[g.pause_c, "#f5a54a"], [g.critical_c, "#ff7a5c"]].forEach(([v, col]) => { x.strokeStyle = col; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(0, y(v)); x.lineTo(W, y(v)); x.stroke(); });
+function spark(g) {
+  const c = $("#spark"), x = c.getContext("2d"), W = c.width, H = c.height, y = v => H - (v - 30) / 70 * H; x.clearRect(0, 0, W, H);
+  [[g.pause_c, "#d97706"], [g.critical_c, "#dc2626"]].forEach(([v, col]) => { x.strokeStyle = col; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(0, y(v)); x.lineTo(W, y(v)); x.stroke(); });
   x.setLineDash([]); x.strokeStyle = getComputedStyle(document.body).getPropertyValue("--accent"); x.lineWidth = 2; x.beginPath();
   gpuHist.forEach((v, i) => { const px = W - (gpuHist.length - 1 - i) * (W / 119); i ? x.lineTo(px, y(v)) : x.moveTo(px, y(v)); }); x.stroke();
 }
 
-/* review */
-async function loadReview() {
-  const items = await act(() => api("/api/review")); if (!items) return;
-  const done = items.filter(i => i.human_score != null).length;
-  $("#reviewList").innerHTML = items.length ? `<p class="muted">${done} of ${items.length} reviewed.</p>` + items.map((it, n) => `<details class="card rv" ${n === 0 && !done ? "open" : ""}>
-    <summary><span class="badge ${it.human_score != null ? "done" : ""}">${it.human_score != null ? "you: " + it.human_score : "to do"}</span>
-      <b>${esc(it.test)}</b><span class="muted">${esc(it.model)}</span><span class="sp" style="flex:1"></span><span>judge ${it.score != null ? (it.score * 10).toFixed(1) : "-"}/10</span></summary>
-    <div class="answer">${esc(it.answer)}</div>
-    <div class="small"><b>Judge:</b> ${esc(it.judge_summary)}</div>
-    <div class="crit">${Object.entries(it.criteria).map(([k, v]) => `<span>${esc(k)}</span><b>${v}/10</b><span class="muted">${esc(it.reasons[k] || "")}</span>`).join("")}</div>
-    <div class="flex"><label>Your score <input type="number" min="0" max="10" step="0.5" value="${it.human_score ?? ""}" id="hs${n}" style="width:80px"></label>
-      <input type="text" placeholder="Note (optional)" value="${esc(it.human_note)}" id="hn${n}" style="flex:1;min-width:200px">
-      <button class="btn primary" onclick='saveReview(${n}, ${JSON.stringify(it.path)})'>Save</button>
-      <button class="btn" onclick='openFile(${JSON.stringify(it.path)})'>Score file</button></div></details>`).join("")
-    : `<div class="card muted">Nothing queued yet. The queue is built after scoring (stage 04): run the competition, or press "Refresh queue".</div>`;
+/* ---------- models ---------- */
+function renderModels() {
+  $("#modelList").innerHTML = OV.contestants.map(c => `<div class="item"><label class="switch"><input type="checkbox" ${c.enabled ? "checked" : ""} onchange="toggle(${J(c.slug)}, this.checked)"><span></span></label>
+    <div class="grow"><div class="name">${esc(c.name)}</div><div class="sub">${esc(PROV[c.provider] || c.provider)} · ${c.local ? "local" : "cloud"} · <code>${esc(c.model)}</code></div></div>
+    <span class="tag ${c.ready ? "ok" : ""}">${c.answered ? c.answered + " answers" : c.ready ? "ready" : c.enabled ? "not checked yet" : "off"}</span></div>`).join("")
+    || `<div class="empty">No models listed yet. Add one below.</div>`;
 }
-async function saveReview(n, path) { await act(() => api("/api/review", {path, human_score: $("#hs" + n).value, human_note: $("#hn" + n).value}), "Saved. Rebuild the leaderboard to include it."); loadReview(); }
-$("#refreshQueue").onclick = () => startJob("run_all", {stages: ["review"]}).then(() => setTimeout(loadReview, 2500));
-$("#rebuildBoard").onclick = () => startJob("run_all", {stages: ["review", "leaderboard"]});
+async function toggle(slug, on) { await act(() => api("/api/models/enable", {slug, enabled: on})); refresh(); }
+async function loadConn() {
+  const c = await act(() => api("/api/connections")); if (!c) return;
+  const found = [...c.lmstudio.models.map(m => ({...m, p: "lmstudio", src: "LM Studio"})), ...c.ollama.models.map(m => ({...m, p: "ollama", src: "Ollama"}))];
+  $("#dLocal").className = "dot " + (c.lmstudio.up || c.ollama.up ? "ok" : "warn");
+  $("#localNote").innerHTML = c.lmstudio.up || c.ollama.up
+    ? [c.lmstudio.up && `LM Studio is running${c.lmstudio.rest_v1 ? "" : " (update to 0.4+ for automatic context size)"}`, c.ollama.up && "Ollama is running"].filter(Boolean).join(" · ")
+    : "Start LM Studio's server (Developer tab → Start server) or Ollama, then look again.";
+  $("#localFound").innerHTML = found.map(m => `<div><span title="${esc(m.key)}">${esc(m.name)} <span class="muted">${esc(m.src)}${m.params ? " · " + esc(m.params) : ""}</span></span>
+    ${m.added ? '<span class="tag ok">added</span>' : `<button class="b" onclick='addModel(${J(m.p)}, ${J(m.key)}, ${J(m.name)})'>Add</button>`}</div>`).join("");
+  $("#dClaude").className = "dot " + (c.claude_cli ? "ok" : "warn");
+  $("#claudeNote").innerHTML = c.claude_cli ? "Claude Code is installed. Uses your Claude plan, no API key." : "Install Claude Code, then run <code>claude</code> once and sign in.";
+  $("#dGpt").className = "dot " + (c.codex_cli ? "ok" : "warn");
+  $("#gptNote").innerHTML = c.codex_cli ? "Codex CLI is installed. Uses your ChatGPT plan, no API key." : "Install Codex CLI (<code>npm i -g @openai/codex</code>), then run <code>codex login</code>.";
+}
+async function addModel(provider, model, name) { await act(() => api("/api/models/add", {provider, model, name}), "Added and switched on"); refresh(); loadConn(); }
+$("#findLocal").onclick = loadConn;
+$("#addCC").onclick = () => { const s = $("#ccModel"); addModel("claude_code", s.value, s.selectedOptions[0].text + " (subscription)"); };
+$("#addCX").onclick = () => { const m = $("#cxModel").value.trim() || "default"; addModel("codex", m, (m === "default" ? "ChatGPT" : m) + " (subscription)"); };
 
-/* results + markdown */
+/* ---------- results ---------- */
 async function loadBoard() {
-  const f = await api("/api/file?path=stages/05_leaderboard/output/leaderboard.md").catch(() => null);
-  if (f) $("#board").innerHTML = md(f.text, f.path);
+  const f = await api("/api/file?path=stages/05_leaderboard/output/leaderboard.md").catch(() => null); if (!f) return;
+  const parts = f.text.replace(/^---\n[\s\S]*?\n---\n/, "").split(/\n(?=## )/), main = parts.find(p => p.startsWith("## Overall")) || parts[0];
+  const rest = parts.filter(p => p !== main && p.startsWith("## "));
+  $("#board").innerHTML = md(main.replace(/^## Overall\n/, ""), f.path) + rest.map(p => { const [h, ...b] = p.split("\n");
+    return `<details class="fold"><summary>${esc(h.replace(/^## /, ""))}</summary>${md(b.join("\n"), f.path)}</details>`; }).join("");
 }
-$$("[data-file]").forEach(b => b.onclick = () => openFile(b.dataset.file));
+async function loadReview() {
+  const items = await api("/api/review").catch(() => null); if (!items) return;
+  const done = items.filter(i => i.human_score != null).length;
+  $("#rvHead").textContent = items.length ? `Spot-check · ${done} of ${items.length} done` : "Spot-check";
+  $("#reviewList").innerHTML = items.map((it, n) => `<details class="rv"><summary><span class="tag ${it.human_score != null ? "ok" : ""}">${it.human_score != null ? "you: " + it.human_score : "to do"}</span>
+    <b>${esc(it.test)}</b><span class="muted small grow">${esc(it.model)}</span><span class="small">judge ${it.score != null ? (it.score * 10).toFixed(1) : "-"}</span></summary>
+    <div class="body"><div class="answer">${esc(it.answer)}</div><div class="small"><b>Judge:</b> ${esc(it.judge_summary)}</div>
+    <div class="crit">${Object.entries(it.criteria).map(([k, v]) => `<span>${esc(k)}</span><b>${v}/10</b><span class="muted">${esc(it.reasons[k] || "")}</span>`).join("")}</div>
+    <div class="row"><input type="number" min="0" max="10" step="0.5" id="hs${n}" value="${it.human_score ?? ""}" placeholder="0-10" style="width:84px">
+      <input type="text" id="hn${n}" value="${esc(it.human_note)}" placeholder="Note (optional)" class="grow">
+      <button class="b main" onclick='saveReview(${n}, ${J(it.path)})'>Save</button></div></div></details>`).join("")
+    || `<div class="empty">Nothing to check yet: the sample is picked after scoring.</div>`;
+}
+async function saveReview(n, path) { await act(() => api("/api/review", {path, human_score: $("#hs" + n).value, human_note: $("#hn" + n).value}), "Saved. Update the leaderboard to include it."); loadReview(); }
+$("#refreshQueue").onclick = () => runStage("review");
+$("#rebuild").onclick = () => start("run_all", {stages: ["review", "leaderboard"]});
+
+/* ---------- markdown + file viewer ---------- */
 function inline(s, base) {
-  return esc(s).replace(/\\\*/g, "&#42;").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => /^https?:/.test(u) ? `<a href="${u}" target="_blank" rel="noopener">${t}</a>` : `<a onclick='openFile(${JSON.stringify(resolve(base, u))})'>${t}</a>`);
+  return esc(s).replace(/\\\*/g, "&#42;").replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>").replace(/\*([^*]+)\*/g, "<i>$1</i>")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, t, u) => /^https?:/.test(u) ? `<a href="${u}" target="_blank" rel="noopener">${t}</a>` : `<a onclick='openFile(${J(resolve(base, u))})'>${t}</a>`);
 }
-function resolve(base, rel) { const parts = base.split("/").slice(0, -1); rel.split("/").forEach(p => p === ".." ? parts.pop() : p !== "." && parts.push(p)); return parts.join("/"); }
+function resolve(base, rel) { const p = base.split("/").slice(0, -1); rel.split("/").forEach(x => x === ".." ? p.pop() : x !== "." && p.push(x)); return p.join("/"); }
 function md(text, base) {
-  text = text.replace(/^---\n[\s\S]*?\n---\n/, ""); const lines = text.split("\n"); let out = "", i = 0, para = [];
+  text = text.replace(/^---\n[\s\S]*?\n---\n/, ""); const L = text.split("\n"); let out = "", i = 0, para = [];
   const flush = () => { if (para.length) out += `<p>${inline(para.join(" "), base)}</p>`; para = []; };
-  while (i < lines.length) {
-    const l = lines[i];
-    if (/^```/.test(l)) { flush(); let b = []; i++; while (i < lines.length && !/^```/.test(lines[i])) b.push(lines[i++]); out += `<pre class="cmd">${esc(b.join("\n"))}</pre>`; i++; continue; }
-    if (/^\|/.test(l)) { flush(); const rows = []; while (i < lines.length && /^\|/.test(lines[i])) rows.push(lines[i++]);
-      const cells = r => r.replace(/^\||\|$/g, "").split("|").map(c => c.trim()); const body = rows.filter((r, k) => k !== 1 || !/^\|[\s:|-]+\|$/.test(r));
-      out += "<table>" + body.map((r, k) => `<tr>${cells(r).map(c => k ? `<td>${inline(c, base)}</td>` : `<th>${inline(c, base)}</th>`).join("")}</tr>`).join("") + "</table>"; continue; }
+  while (i < L.length) {
+    const l = L[i];
+    if (/^```/.test(l)) { flush(); const b = []; i++; while (i < L.length && !/^```/.test(L[i])) b.push(L[i++]); out += `<pre class="cmd">${esc(b.join("\n"))}</pre>`; i++; continue; }
+    if (/^\|/.test(l)) { flush(); const rows = []; while (i < L.length && /^\|/.test(L[i])) rows.push(L[i++]);
+      const cells = r => r.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      out += "<table>" + rows.filter((r, k) => !(k === 1 && /^\|[\s:|-]+\|$/.test(r))).map((r, k) => `<tr>${cells(r).map(c => k ? `<td>${inline(c, base)}</td>` : `<th>${inline(c, base)}</th>`).join("")}</tr>`).join("") + "</table>"; continue; }
     const h = l.match(/^(#{1,4})\s+(.*)/); if (h) { flush(); out += `<h${h[1].length}>${inline(h[2], base)}</h${h[1].length}>`; i++; continue; }
-    if (/^\s*[-*]\s+/.test(l)) { flush(); out += "<ul>"; while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) out += `<li>${inline(lines[i++].replace(/^\s*[-*]\s+/, ""), base)}</li>`; out += "</ul>"; continue; }
+    if (/^\s*[-*]\s+/.test(l)) { flush(); out += "<ul>"; while (i < L.length && /^\s*[-*]\s+/.test(L[i])) out += `<li>${inline(L[i++].replace(/^\s*[-*]\s+/, ""), base)}</li>`; out += "</ul>"; continue; }
     if (!l.trim()) flush(); else para.push(l); i++;
   }
   flush(); return out;
 }
-let modalFile = null;
-async function openFile(path) {
-  const f = await act(() => api("/api/file?path=" + encodeURIComponent(path))); if (!f) return;
-  modalFile = f; $("#mTitle").textContent = f.path; showModal(f.path.endsWith(".md"));
-}
-function showModal(rendered) { $("#mBody").innerHTML = rendered ? `<div class="md">${md(modalFile.text, modalFile.path)}</div>` : `<pre class="raw">${esc(modalFile.text)}</pre>`;
-  $("#mRaw").textContent = rendered ? "Raw" : "Formatted"; $("#mRaw").style.display = modalFile.path.endsWith(".md") ? "" : "none"; $("#mRaw").onclick = () => showModal(!rendered); $("#modal").classList.add("on"); }
+let mf = null;
+async function openFile(path) { const f = await act(() => api("/api/file?path=" + encodeURIComponent(path))); if (!f) return; mf = f; $("#mTitle").textContent = f.path; showModal(f.path.endsWith(".md")); }
+function showModal(r) { $("#mBody").innerHTML = r ? `<div class="md">${md(mf.text, mf.path)}</div>` : `<pre class="raw">${esc(mf.text)}</pre>`;
+  $("#mRaw").textContent = r ? "Raw" : "Formatted"; $("#mRaw").style.display = mf.path.endsWith(".md") ? "" : "none"; $("#mRaw").onclick = () => showModal(!r); $("#modal").classList.add("on"); }
 $("#mClose").onclick = () => $("#modal").classList.remove("on");
 $("#modal").onclick = e => { if (e.target.id === "modal") $("#modal").classList.remove("on"); };
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#modal").classList.remove("on"); });
 
-/* scripts */
-const HELPERS = [["stage_01_contestants.py", "Stage 01: test-calls each enabled model, writes the roster"], ["stage_02_run.py", "Stage 02: asks every test, cloud first, local last under the GPU guard"],
-  ["stage_03_score.py", "Stage 03: scores answers with scripts and the judge"], ["stage_04_review.py", "Stage 04: picks the sample for you to review"],
-  ["stage_05_leaderboard.py", "Stage 05: builds the leaderboard"], ["providers.py", "Talks to Claude (API or subscription), OpenAI, Gemini, LM Studio, Ollama"],
-  ["context_window.py", "Sizes each local model's context window for each test"], ["gpu_guard.py", "GPU heat safety"], ["scorers.py", "Every script scorer"],
-  ["judge.py", "The judge model"], ["toolsim.py", "Simulated tools for tool-use tests"], ["generators.py", "Builds the long-context documents"], ["common.py", "Shared helpers"]];
-function renderScripts() {
-  $("#scriptCards").innerHTML = OV.scripts.map(s => `<div class="card"><div class="flex space"><b>${esc(s.title)}</b><a class="btn" onclick="openFile('${s.file}')">${esc(s.file)}</a></div>
-    <p class="muted small">${esc(s.what)}</p><div class="cmdrow"><pre class="cmd">${esc(s.cmd)}</pre><button class="btn" onclick='copy(${JSON.stringify(s.cmd)})'>Copy</button></div>
-    ${s.kind ? `<div style="margin-top:10px"><button class="btn primary" onclick="runScript('${s.kind}')">▶ Run</button></div>` : ""}</div>`).join("");
-  $("#helperTable").innerHTML = HELPERS.map(([f, d]) => `<tr><td><a class="btn" onclick="openFile('_tools/${f}')">${f}</a></td><td class="muted">${d}</td></tr>`).join("");
-}
-function runScript(kind) {
-  if (kind === "run_all") return showTab("run");
-  if (kind === "archive") { const name = prompt("Name for this round (outputs move to _archive/, nothing is deleted):", "round 1"); if (!name) return;
-    return startJob("archive", {name}).then(refresh); }
-  startJob(kind, {});
-}
-
-/* settings */
-async function loadCfg() { const r = await act(() => api("/api/config?name=" + $("#cfgName").value)); if (r) $("#cfgText").value = r.text; $("#cfgMsg").textContent = ""; loadKeys(); }
+/* ---------- settings ---------- */
+$$("input[name=judge]").forEach(r => r.onchange = async () => { await act(() => api("/api/judge", {provider: r.value}), "Judge updated"); refresh(); });
+async function loadCfg() { const r = await act(() => api("/api/config?name=" + $("#cfgName").value)); if (r) $("#cfgText").value = r.text; $("#cfgMsg").textContent = ""; }
 $("#cfgName").onchange = loadCfg;
-$("#cfgSave").onclick = async () => { const ok = await act(() => api("/api/config", {name: $("#cfgName").value, text: $("#cfgText").value}), "Saved"); if (ok) { $("#cfgMsg").textContent = "Saved " + new Date().toLocaleTimeString(); refresh(); } };
+$("#cfgSave").onclick = async () => { if (await act(() => api("/api/config", {name: $("#cfgName").value, text: $("#cfgText").value}), "Saved")) { $("#cfgMsg").textContent = "Saved " + new Date().toLocaleTimeString(); refresh(); } };
 async function loadKeys() {
   const c = await api("/api/connections").catch(() => null); if (!c) return;
-  $("#keyTable").innerHTML = Object.entries(c.keys).map(([k, set]) => `<tr><td><code>${k}</code></td><td>${set ? '<span class="badge done">set</span>' : '<span class="badge">not set</span>'}</td>
-    <td><input type="password" id="key_${k}" placeholder="paste to set or replace" style="width:100%" autocomplete="off"></td>
-    <td class="flex"><button class="btn" onclick="saveKey('${k}')">Save</button>${set ? `<button class="btn danger" onclick="saveKey('${k}', true)">Remove</button>` : ""}</td></tr>`).join("");
+  $("#keys").innerHTML = `<div class="list">` + Object.entries(c.keys).map(([k, set]) => `<div class="item"><div class="grow"><code>${k}</code></div>
+    <span class="tag ${set ? "ok" : ""}">${set ? "saved" : "not set"}</span><input type="password" id="key_${k}" placeholder="paste key" autocomplete="off" style="width:220px">
+    <button class="b" onclick="saveKey('${k}')">Save</button>${set ? `<button class="b ghost" onclick="saveKey('${k}', true)">Remove</button>` : ""}</div>`).join("") + "</div>";
 }
-async function saveKey(k, remove) { const v = remove ? "" : $("#key_" + k).value; if (!remove && !v) return toast("Paste a key first", true);
-  await act(() => api("/api/env", {key: k, value: v}), remove ? "Removed" : "Saved to .env"); loadKeys(); }
+async function saveKey(k, rm) { const v = rm ? "" : $("#key_" + k).value; if (!rm && !v) return toast("Paste a key first", true); await act(() => api("/api/env", {key: k, value: v}), rm ? "Removed" : "Saved"); loadKeys(); }
+function renderScripts() {
+  $("#scripts").innerHTML = OV.scripts.map(s => `<div class="script"><div><b>${esc(s.title)}</b> <a class="small" onclick="openFile('${s.file}')">${esc(s.file)}</a></div>
+    <div>${s.kind ? `<button class="b" onclick="runScript('${s.kind}')">Run</button>` : ""}</div><p>${esc(s.what)}</p>
+    <div class="cmdrow"><pre class="cmd">${esc(s.cmd)}</pre><button class="b ghost" onclick='copy(${J(s.cmd)})'>Copy</button></div></div>`).join("")
+    + `<p class="muted small">Run commands from the AI-Tester folder. On Windows, use <code>py</code> instead of <code>python</code>. The stage scripts (<code>_tools/stage_0*.py</code>) are run by run_all.py; <a onclick="openFile('_tools/CONTEXT.md')">what each file in _tools does</a>.</p>`;
+}
+function runScript(kind) {
+  if (kind === "run_all") { tab("home"); $("#moreOpts").open = true; return; }
+  if (kind === "archive") { const n = prompt("Name for this round (its results move to _archive/; nothing is deleted):", "round 1"); if (n) start("archive", {name: n}).then(refresh); return; }
+  start(kind, {});
+}
 
-/* start */
-refresh().then(() => { const t = location.hash.slice(1); if (t && $("#" + t)) showTab(t); });
-pollJob(true); pollGpu(); setInterval(() => { if (!document.hidden) refresh(); }, 8000);
+refresh().then(() => { const t = location.hash.slice(1); if (t && $("#" + t)) tab(t); });
+poll(true); pollGpu(); setInterval(() => { if (!document.hidden) refresh(); }, 8000);
 </script>
 </body>
 </html>

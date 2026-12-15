@@ -167,6 +167,19 @@ def request_json(method: str, url: str, body: dict | None = None, headers: dict 
 
 # ---------------------------------------------------------------- providers
 
+def flatten_messages(messages: list[dict]) -> str:
+    """CLI tools take one prompt: a multi-turn tool-use conversation is written out as a transcript."""
+    if len(messages) == 1:
+        return messages[0]["content"]
+    parts = ["The conversation so far is below. Write only your next message.\n"]
+    for m in messages:
+        parts.append(f"<{m['role']}>\n{m['content']}\n</{m['role']}>")
+    return "\n\n".join(parts)
+
+
+SUBSCRIPTION_PROVIDERS = ("claude_code", "codex")
+
+
 class Provider:
     def __init__(self, spec: dict, defaults: dict):
         self.spec = spec
@@ -566,15 +579,6 @@ class ClaudeCodeProvider(Provider):
                                 "run `claude` once and sign in with your Claude account")
         self.effort = spec.get("effort")
 
-    @staticmethod
-    def _flatten(messages: list[dict]) -> str:
-        if len(messages) == 1:
-            return messages[0]["content"]
-        parts = ["The conversation so far is below. Write only your next message.\n"]
-        for m in messages:
-            parts.append(f"<{m['role']}>\n{m['content']}\n</{m['role']}>")
-        return "\n\n".join(parts)
-
     def chat(self, messages, system, *, max_tokens=None, timeout_s=600, abort_check=None, json_schema=None):
         args = [self.cmd, "-p", "--output-format", "json", "--model", self.model, "--tools", "",
                 "--strict-mcp-config", "--no-session-persistence"]
@@ -591,7 +595,7 @@ class ClaudeCodeProvider(Provider):
         t0 = time.monotonic()
         with tempfile.TemporaryDirectory(prefix="aitester-cc-") as cwd:  # empty folder: no project files to read
             try:
-                proc = subprocess.run(args, input=self._flatten(messages), capture_output=True, text=True,
+                proc = subprocess.run(args, input=flatten_messages(messages), capture_output=True, text=True,
                                       encoding="utf-8", timeout=timeout_s, cwd=cwd, env=env)
             except subprocess.TimeoutExpired as e:
                 raise GenerationTimeout(f"no complete answer after {timeout_s:.0f}s") from e
@@ -618,6 +622,97 @@ class ClaudeCodeProvider(Provider):
                           tokens_per_s=(out_tok / api_secs) if out_tok and api_secs > 0.05 else None,
                           finish_reason=str(stop), refused=stop == "refusal",
                           extra={"via": "claude-code-subscription"})
+
+
+class CodexProvider(Provider):
+    """ChatGPT models through OpenAI's Codex CLI (`codex exec`), signed in with a ChatGPT subscription.
+
+    Any OPENAI_API_KEY is hidden from the CLI so it runs on the plan. The competition's system prompt
+    replaces Codex's own instructions, web search is off, and it runs read-only in an empty folder.
+    Codex cannot switch its shell tool off completely: commands it runs anyway are counted in
+    the answer file (`commands_run`), so you can see if a model leaned on running code.
+    """
+
+    NO_TOOLS = ("\n\nAnswer directly in your reply. Do not run commands, read files or use any tools: "
+                "they are not part of this test.")
+
+    def __init__(self, spec, defaults):
+        super().__init__(spec, defaults)
+        self.cmd = shutil.which(spec.get("command", "codex"))
+        if not self.cmd:
+            raise ProviderError("the Codex CLI ('codex') is not installed or not on PATH. Install it "
+                                "(npm install -g @openai/codex), then run `codex login` and sign in with ChatGPT")
+        self.effort = spec.get("effort")
+
+    def chat(self, messages, system, *, max_tokens=None, timeout_s=600, abort_check=None, json_schema=None):
+        with tempfile.TemporaryDirectory(prefix="aitester-cx-") as work, \
+                tempfile.TemporaryDirectory(prefix="aitester-cx-cfg-") as cfg:
+            instr = os.path.join(cfg, "instructions.md")
+            with open(instr, "w", encoding="utf-8") as f:
+                f.write((system or "You are taking part in a test of AI models.") + self.NO_TOOLS)
+            last = os.path.join(cfg, "last.txt")
+            args = [self.cmd, "exec", "--json", "--color", "never", "--skip-git-repo-check", "--ephemeral",
+                    "--ignore-user-config", "--sandbox", "read-only", "-C", work, "-o", last,
+                    "-c", f"model_instructions_file={json.dumps(instr)}", "-c", 'web_search="disabled"',
+                    "-c", 'approval_policy="never"', "-c", "include_environment_context=false",
+                    "-c", "include_permissions_instructions=false"]
+            if self.model and self.model != "default":
+                args += ["-m", self.model]
+            if self.effort:
+                args += ["-c", f'model_reasoning_effort="{self.effort}"']
+            if json_schema:
+                schema = os.path.join(cfg, "schema.json")
+                with open(schema, "w", encoding="utf-8") as f:
+                    json.dump(json_schema, f)
+                args += ["--output-schema", schema]
+            args.append("-")  # prompt from stdin: long prompts are too big for a command line
+            env = dict(os.environ)
+            if self.spec.get("use_subscription", True):
+                for k in ("OPENAI_API_KEY", "CODEX_API_KEY"):
+                    env.pop(k, None)
+            t0 = time.monotonic()
+            try:
+                proc = subprocess.run(args, input=flatten_messages(messages), capture_output=True, text=True,
+                                      encoding="utf-8", timeout=timeout_s, env=env)
+            except subprocess.TimeoutExpired as e:
+                raise GenerationTimeout(f"no complete answer after {timeout_s:.0f}s") from e
+            secs = time.monotonic() - t0
+            usage, messages_out, commands, errors = {}, [], 0, []
+            for line in proc.stdout.splitlines():
+                try:
+                    ev = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                kind = ev.get("type")
+                item = ev.get("item") or {}
+                if kind == "turn.completed":
+                    usage = ev.get("usage") or {}
+                elif kind in ("turn.failed", "error"):
+                    errors.append(str((ev.get("error") or {}).get("message") or ev.get("message") or ev))
+                elif kind == "item.completed" and item.get("type") == "agent_message":
+                    messages_out.append(item.get("text", ""))
+                elif kind == "item.completed" and item.get("type") == "command_execution":
+                    commands += 1
+            text = ""
+            if os.path.exists(last):
+                with open(last, encoding="utf-8") as f:
+                    text = f.read().strip()
+            text = text or (messages_out[-1] if messages_out else "")
+        if not text and (errors or proc.returncode):
+            err_lines = [l for l in proc.stderr.splitlines() if "error" in l.lower()]
+            why = errors[-1] if errors else (err_lines[-1] if err_lines else proc.stderr.strip()[-600:])
+            if "not logged in" in why.lower():
+                why += " (run `codex login` and choose Sign in with ChatGPT)"
+            raise ProviderError(f"Codex: {why or 'no answer'}")
+        out_tok = usage.get("output_tokens")
+        extra = {"via": "codex-chatgpt-subscription"}
+        if commands:
+            extra["commands_run"] = commands
+        if usage.get("reasoning_output_tokens"):
+            extra["reasoning_tokens"] = usage["reasoning_output_tokens"]
+        return ChatResult(text=text, seconds=secs, input_tokens=usage.get("input_tokens"), output_tokens=out_tok,
+                          tokens_per_s=(out_tok / secs) if out_tok and secs > 0.05 else None,
+                          finish_reason="stop", extra=extra)
 
 
 class MockProvider(Provider):
@@ -662,6 +757,7 @@ PROVIDERS = {
     "openai_compatible": OpenAICompatibleProvider,
     "lmstudio": LMStudioProvider,
     "claude_code": ClaudeCodeProvider,
+    "codex": CodexProvider,
     "llamacpp": OpenAICompatibleProvider,
     "gemini": GeminiProvider,
     "ollama": OllamaProvider,

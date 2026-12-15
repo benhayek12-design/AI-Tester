@@ -63,6 +63,7 @@ def run(args, cfg) -> bool:
             "avg_s": sum(secs) / len(secs) if secs else None, "out_tokens": sum(r.get("output_tokens") or 0 for r in rm),
             "errors": sum(s in ("error", "timeout") for s in statuses), "refused": statuses.count("refused"),
             "thermal": statuses.count("thermal-skipped"),
+            "ran_code": sum(1 for r in rm if r.get("commands_run")),
             "gpu_peak": max((r["gpu_peak_c"] for r in rm if r.get("gpu_peak_c") is not None), default=None),
             "reviewed": len(reviewed),
             "judge_gap": (sum(abs(s["human_score"] / 10 - s["score"]) for s in reviewed) / len(reviewed)) if reviewed else None,
@@ -86,12 +87,13 @@ def run(args, cfg) -> bool:
         md += ["", "\\* incomplete: some tests have no final score yet (missing, pending judge, or thermal-skipped). "
                "See `../../03_score/output/check.md`."]
     md += ["", "## Speed and reliability", "",
-           "| Contestant | Where | Tokens/s (median) | First token (median s) | Avg s per test | Output tokens | Errors/timeouts | Refusals | Thermal skips | GPU peak °C |",
-           "|---|---|---|---|---|---|---|---|---|---|"]
+           "| Contestant | Where | Tokens/s (median) | First token (median s) | Avg s per test | Output tokens | Errors/timeouts | Refusals | Thermal skips | Ran code | GPU peak °C |",
+           "|---|---|---|---|---|---|---|---|---|---|---|"]
     for r in sorted(rows, key=lambda r: -(r["tok_s"] or 0)):
         md.append(f"| {r['name']} | {r['where']} | {fmt(r['tok_s'], 1, 1)} | {fmt(r['ttft'], 1, 2)} | {fmt(r['avg_s'], 1, 1)} | "
-                  f"{r['out_tokens']} | {r['errors']} | {r['refused']} | {r['thermal']} | {fmt(r['gpu_peak'], 1, 0)} |")
-    md += ["", "## Human review", "",
+                  f"{r['out_tokens']} | {r['errors']} | {r['refused']} | {r['thermal']} | {r['ran_code']} | {fmt(r['gpu_peak'], 1, 0)} |")
+    md += ["", "*Ran code*: answers where the model ran a command while answering. Only the ChatGPT-subscription "
+           "route (Codex) can do this; every other contestant answers without tools.", "", "## Human review", "",
            "| Contestant | Answers you reviewed | Avg gap between you and the judge (0-100) |", "|---|---|---|"]
     for r in rows:
         md.append(f"| {r['name']} | {r['reviewed']} | {fmt(r['judge_gap'], 100, 1)} |")
@@ -122,8 +124,10 @@ def run(args, cfg) -> bool:
                         r["reviewed"], len(r["gaps"])])
 
     gaps = [f"{r['slug']}: {len(r['gaps'])} tests without a final score" for r in rows if r["gaps"]]
-    first = write_check(OUT_LEADERBOARD, bool(rows) and not gaps,
-                        "no scores" if not rows else "leaderboard is incomplete", gaps)
+    ok = bool(rows) and not gaps
+    why = (f"{len(rows)} contestants ranked, every test scored" if ok
+           else "no scores" if not rows else "leaderboard is incomplete")
+    first = write_check(OUT_LEADERBOARD, ok, why, gaps)
     print(f"  leaderboard: {len(rows)} contestants -> stages/05_leaderboard/output/leaderboard.md")
     print("  check: " + first)
     return first == "pass"

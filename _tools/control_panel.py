@@ -215,6 +215,7 @@ def connections() -> dict:
     guard = _gpu_guard()
     return {"keys": {k: bool(os.environ.get(k)) for k in KEY_NAMES},
             "claude_cli": shutil.which("claude") or "",
+            "codex_cli": shutil.which("codex") or "",
             "lmstudio": {"up": lm is not None, "models": lm_models, "rest_v1": bool(lm_models) and not lm_models[0].get("old")},
             "ollama": {"up": ol is not None, "models": ol_models},
             "gpu": {"backend": guard.backend, "active": guard.active}}
@@ -311,14 +312,17 @@ def set_enabled(slug: str, enabled: bool) -> None:
 
 
 def add_model(provider: str, model: str, name: str) -> None:
-    if provider not in ("lmstudio", "ollama", "claude_code"):
-        raise ValueError("only local models and Claude via subscription are added here; edit models.yaml for others")
+    if provider not in ("lmstudio", "ollama", "claude_code", "codex"):
+        raise ValueError("only local models and subscription models are added here; edit models.yaml for others")
     if not re.fullmatch(r"[\w./:@+-]{1,200}", model):
         raise ValueError("unexpected characters in the model id")
     name = re.sub(r"[\r\n]", " ", name or model).strip()[:80]
     path = CONFIG_FILES["models"]
     text = path.read_text(encoding="utf-8").rstrip("\n") + "\n"
-    if provider == "claude_code":
+    if provider == "codex":
+        block = (f"\n  - name: {json.dumps(name)}\n    provider: codex                # your ChatGPT subscription, via Codex CLI\n"
+                 f"    model: {json.dumps(model or 'default')}   # default = Codex's default model\n    enabled: true\n")
+    elif provider == "claude_code":
         block = (f"\n  - name: {json.dumps(name)}\n    provider: claude_code          # your Claude subscription, via Claude Code\n"
                  f"    model: {json.dumps(model)}\n    effort: high\n    enabled: true\n")
     else:
@@ -331,7 +335,7 @@ def add_model(provider: str, model: str, name: str) -> None:
 def set_judge_provider(provider: str) -> None:
     """Switch the judge between the API (anthropic) and the subscription (claude_code); comments kept."""
     if provider not in ("anthropic", "claude_code"):
-        raise ValueError("judge provider must be anthropic or claude_code")
+        raise ValueError("the judge runs on Claude: anthropic (API) or claude_code (subscription)")
     path = CONFIG_FILES["competition"]
     lines = path.read_text(encoding="utf-8").splitlines()
     start = next(i for i, l in enumerate(lines) if l.startswith("judge:"))
@@ -396,7 +400,14 @@ def start_job(kind: str, opts: dict) -> None:
         if opts.get("cloud_workers"):
             args += ["--cloud-workers", str(int(opts["cloud_workers"]))]
         args += [flag for k, flag in RUN_FLAGS.items() if opts.get(k)]
-        title = "Run: " + (", ".join(stages) if stages and len(stages) < 5 else "all stages")
+        what = [", ".join(stages) if stages and len(stages) < 5 else "all steps"]
+        for key in ("category", "models"):
+            val = opts.get(key)
+            if val:
+                what.append(", ".join(val) if isinstance(val, list) else str(val))
+        if opts.get("dry_run"):
+            what.append("dry run")
+        title = "Run: " + " · ".join(what)
         JOB.start(title, "_tools/run_all.py", args)
     elif kind == "selftest":
         JOB.start("Selftest", "_tools/selftest.py", [])
