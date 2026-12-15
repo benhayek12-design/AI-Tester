@@ -1,14 +1,15 @@
-"""Stage 04: pick a small sample of judge-scored answers for a person to spot-check.
+"""Stage 04: pick a small sample of judge-scored answers (stage 03.2) for a person to spot-check.
 
 You do not have to check everything. The queue takes, for each contestant and each judged
 category, a few random answers, plus every answer the judge itself flagged as unsure. A pick is
-written into the score file (`review: queued`), so it stays put when this stage runs again.
+written into the judge's score file (`review: queued`), so it stays put when this stage runs again.
+Run through `python _tools/run_all.py --stage review`.
 """
 from __future__ import annotations
 
 import random
 
-from common import OUT_REVIEW, OUT_RUN, OUT_SCORE, read_frontmatter, rel, write_frontmatter
+from common import OUT_JUDGE, OUT_REVIEW, find_answer, read_frontmatter, rel, write_frontmatter
 
 
 def run(args, cfg) -> bool:
@@ -16,7 +17,7 @@ def run(args, cfg) -> bool:
     per_group = int(rc.get("per_model_category", 1))
     max_items = int(rc.get("max_items", 30))
     seed = int(rc.get("seed", 7))
-    files = sorted(OUT_SCORE.glob("*/*/*.md"))
+    files = sorted(OUT_JUDGE.glob("*/*/*.md"))
     judged = []
     for p in files:
         meta, body = read_frontmatter(p)
@@ -59,7 +60,7 @@ def run(args, cfg) -> bool:
             continue
         hs = meta.get("human_score")
         done += hs is not None
-        answer = OUT_RUN / p.relative_to(OUT_SCORE)
+        answer = find_answer(meta["model_slug"], meta["test"]) or p
         judge10 = f"{meta['score'] * 10:.1f}" if meta.get("score") is not None else "-"
         rows.append(f"| {'done' if hs is not None else 'to do'} | {meta['model']} | {meta['test']} | {judge10} | "
                     f"{'' if hs is None else hs} | {meta.get('review_reason', '')} | "

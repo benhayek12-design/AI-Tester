@@ -1,5 +1,6 @@
 ---
 title: Mixed-unit route distance
+description: "lookup x2, convert, calculator"
 difficulty: medium
 tools: [lookup, convert, calculator]
 lookup_table:

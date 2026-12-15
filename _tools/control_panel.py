@@ -31,13 +31,14 @@ sys.path.insert(0, str(HERE))
 
 import yaml  # noqa: E402
 
-from common import (OUT_LEADERBOARD, OUT_REVIEW, OUT_SCORE, OUT_RUN, ROOT, SHARED, STAGES, list_tests,  # noqa: E402
-                    load_config, load_dotenv, read_frontmatter, slugify, write_frontmatter)
+from common import (OUT_JUDGE, OUT_LEADERBOARD, ROOT, SAFETY_FILE, SHARED, STAGES, all_specs, answer_files,  # noqa: E402
+                    find_answer, list_tests, load_config, load_dotenv, read_frontmatter, read_response, slugify,
+                    write_frontmatter)
 
 TOKEN = secrets.token_urlsafe(24)
 PAGE = HERE / "control_panel.html"
 CONFIG_FILES = {"models": SHARED / "models.yaml", "competition": SHARED / "competition.yaml",
-                "safety": SHARED / "safety.yaml"}
+                "safety": SAFETY_FILE}
 KEY_NAMES = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "GEMINI_API_KEY", "OPENROUTER_API_KEY", "LM_API_TOKEN"]
 STAGE_NAMES = ["contestants", "run", "score", "review", "leaderboard"]
 RUN_FLAGS = {"dry_run": "--dry-run", "rerun": "--rerun", "retry_errors": "--retry-errors", "rescore": "--rescore",
@@ -48,23 +49,25 @@ VIEWABLE = {".md", ".yaml", ".yml", ".csv", ".txt", ".py"}
 # Scripts shown on the Tools tab. `kind` says how the panel starts it (None: command line only).
 SCRIPTS = [
     {"file": "_tools/run_all.py", "title": "Run the competition", "kind": "run_all",
-     "what": "Runs the five stages in order: check contestants, ask every test, score, queue a review sample, "
-             "build the leaderboard. Stops at a failed check. Safe to stop and start again.",
+     "what": "Runs the five stages in order: check contestants, ask every test (cloud, then local), score (scripts, "
+             "then the judge), queue a review sample, build the leaderboard. Stops at a failed check. "
+             "Safe to stop and start again.",
      "cmd": "python _tools/run_all.py"},
     {"file": "_tools/selftest.py", "title": "Selftest", "kind": "selftest",
      "what": "Checks the whole pipeline with fake models and a fake overheating GPU, in a temporary copy. "
              "No keys, no GPU, nothing of yours is touched. Run it after editing tests.",
      "cmd": "python _tools/selftest.py"},
-    {"file": "_tools/gpu_guard.py", "title": "GPU monitor", "kind": None,
+    {"file": "stages/02_run/02_local/tools/gpu_guard.py", "title": "GPU monitor", "kind": None,
      "what": "Shows live GPU temperature, power and VRAM. The panel's top bar shows the same reading.",
-     "cmd": "python _tools/gpu_guard.py"},
+     "cmd": "python stages/02_run/02_local/tools/gpu_guard.py"},
     {"file": "_tools/archive_run.py", "title": "Archive this round", "kind": "archive",
-     "what": "Moves every stage's output into _archive/<date>-<name>/ so the next round starts empty. Deletes nothing.",
+     "what": "Moves every stage's output into a round record, _archive/<date>-<name>/, and lists it in _archive/_index.md. "
+             "The next round starts empty. Deletes nothing.",
      "cmd": 'python _tools/archive_run.py "round 1"'},
-    {"file": "_tools/report.py", "title": "Report", "kind": "report",
+    {"file": "stages/05_leaderboard/tools/report.py", "title": "Report", "kind": "report",
      "what": "Builds the visual report (charts, headline numbers, no long text) from the latest results. "
              "Stage 05 builds it automatically; the Results tab's Report button opens it.",
-     "cmd": "python _tools/report.py"},
+     "cmd": "python stages/05_leaderboard/tools/report.py"},
     {"file": "_tools/links.py", "title": "Check links", "kind": "links",
      "what": "Checks that every link and every input path in the CONTEXT.md files still points at something.",
      "cmd": "python -I _tools/links.py"},
@@ -145,31 +148,46 @@ _gpu = {"guard": None}
 
 # ---------------------------------------------------------------- data for the page
 
+def _one_check(folder: Path) -> dict:
+    """State of one stage or sub-stage folder, from its output/ and check.md."""
+    out = folder / "output"
+    check = out / "check.md"
+    files = [p for p in out.rglob("*") if p.is_file() and p.name != ".gitkeep"] if out.exists() else []
+    if check.exists():
+        text = check.read_text(encoding="utf-8").strip().splitlines()
+        first = text[0] if text else ""
+        state = "pass" if first == "pass" else "fail"
+        detail = first[6:] if state == "fail" else next((l for l in text[1:] if l.strip()), "")
+    else:
+        state, detail = ("done" if files else "not run"), ""
+    return {"state": state, "detail": detail, "files": len(files), "check": (check.relative_to(ROOT)).as_posix()}
+
+
 def stage_status() -> list[dict]:
+    """One entry per stage. A stage with sub-stages (02, 03) shows the first one that failed, else the last."""
     out = []
     for i, name in enumerate(STAGE_NAMES, 1):
         folder = next(STAGES.glob(f"{i:02d}_*"))
-        check = folder / "output" / "check.md"
-        files = [p for p in (folder / "output").rglob("*") if p.is_file() and p.name != ".gitkeep"]
-        if check.exists():
-            text = check.read_text(encoding="utf-8").strip().splitlines()
-            first = text[0] if text else ""
-            state = "pass" if first == "pass" else "fail"
-            detail = first[6:] if state == "fail" else next((l for l in text[1:] if l.strip()), "")
-        else:
-            state, detail = ("done" if files else "not run"), ""
-        out.append({"key": name, "folder": folder.name, "state": state, "detail": detail, "files": len(files),
+        subs = sorted(d for d in folder.iterdir() if d.is_dir() and d.name[:2].isdigit())
+        parts = [_one_check(d) for d in subs] if subs else [_one_check(folder)]
+        shown = next((p for p in parts if p["state"] == "fail"), None)
+        if shown is None:
+            done = [p for p in parts if p["state"] != "not run"]
+            shown = parts[-1] if len(done) == len(parts) else (done[-1] if done else parts[0])
+            if done and len(done) < len(parts):
+                shown = {**shown, "state": "done"}
+        out.append({"key": name, "folder": folder.name, "state": shown["state"], "detail": shown["detail"],
+                    "files": sum(p["files"] for p in parts), "check": shown["check"],
                     "contract": f"stages/{folder.name}/CONTEXT.md"})
     return out
 
 
 def contestants() -> list[dict]:
-    from stage_01_contestants import all_specs
     roster = STAGES / "01_contestants" / "output" / "contestants.md"
     ready = set((read_frontmatter(roster)[0].get("ready") or []) if roster.exists() else [])
     rows = []
     for s in all_specs():
-        answered = len(list((OUT_RUN / s["slug"]).glob("*/*.md"))) if (OUT_RUN / s["slug"]).exists() else 0
+        answered = len(answer_files(s["slug"]))
         rows.append({"slug": s["slug"], "name": s["name"], "provider": s.get("provider"), "model": s.get("model"),
                      "local": s["local"], "enabled": s.get("enabled", True) is not False, "ready": s["slug"] in ready,
                      "answered": answered, "context": s.get("context", "auto") if s["local"] else None,
@@ -243,15 +261,12 @@ def gpu_reading() -> dict:
 
 def review_items() -> list[dict]:
     items = []
-    for p in sorted(OUT_SCORE.glob("*/*/*.md")):
+    for p in sorted(OUT_JUDGE.glob("*/*/*.md")):
         meta, _ = read_frontmatter(p)
         if meta.get("review") != "queued":
             continue
-        answer = OUT_RUN / p.relative_to(OUT_SCORE)
-        text = ""
-        if answer.exists():
-            from common import read_response
-            text = read_response(answer)[1]
+        answer = find_answer(meta.get("model_slug", ""), meta.get("test", ""))
+        text = read_response(answer)[1] if answer else ""
         j = meta.get("judge") or {}
         items.append({"path": p.relative_to(ROOT).as_posix(), "model": meta.get("model"), "test": meta.get("test"),
                       "score": meta.get("score"), "human_score": meta.get("human_score"),
@@ -295,7 +310,6 @@ def _entry_blocks(lines: list[str]) -> list[tuple[int, int]]:
 
 
 def set_enabled(slug: str, enabled: bool) -> None:
-    from stage_01_contestants import all_specs
     specs = all_specs()
     idx = next((i for i, s in enumerate(specs) if s["slug"] == slug), None)
     if idx is None:
@@ -373,8 +387,8 @@ def set_env_key(key: str, value: str) -> None:
 
 def save_review(rel: str, human_score, note: str) -> None:
     p = (ROOT / rel).resolve()
-    if OUT_SCORE.resolve() not in p.parents or p.suffix != ".md":
-        raise ValueError("not a score file")
+    if OUT_JUDGE.resolve() not in p.parents or p.suffix != ".md":
+        raise ValueError("not a judge score file")
     meta, body = read_frontmatter(p)
     if human_score in ("", None):
         meta["human_score"] = None

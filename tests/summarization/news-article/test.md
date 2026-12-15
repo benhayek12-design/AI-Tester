@@ -1,10 +1,11 @@
 ---
 title: Summarise a news article
+description: "a ~520-word local news story into a 60-100 word summary"
 difficulty: easy
 scoring:
   - method: judge
     weight: 0.8
-    rubric: _shared/rubrics/summarization.md
+    rubric: stages/03_score/02_judge/references/rubrics/summarization.md
   - method: word_count
     weight: 0.2
     min: 60

@@ -1,5 +1,6 @@
 ---
 title: Fix the binary search
+description: "planted bugs: infinite loop, index out of range on empty or missing"
 difficulty: easy
 scoring:
   - method: unit_tests

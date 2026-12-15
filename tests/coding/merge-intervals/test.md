@@ -1,5 +1,6 @@
 ---
 title: Merge intervals
+description: "edge cases: unsorted, touching, nested, empty"
 difficulty: easy
 scoring:
   - method: unit_tests

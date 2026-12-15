@@ -1,10 +1,11 @@
 ---
 title: Product description
+description: "marketing copy, 100-150 words, a banned word"
 difficulty: easy
 scoring:
   - method: judge
     weight: 0.7
-    rubric: _shared/rubrics/writing.md
+    rubric: stages/03_score/02_judge/references/rubrics/writing.md
   - method: word_count
     weight: 0.15
     min: 100

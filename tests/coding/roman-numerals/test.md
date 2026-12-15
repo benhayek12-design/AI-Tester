@@ -1,5 +1,6 @@
 ---
 title: Roman numerals, both ways
+description: "two-way conversion with strict input validation"
 difficulty: medium
 scoring:
   - method: unit_tests

@@ -1,6 +1,6 @@
 """GPU heat safety for local model runs. It never ends a run: it waits for the GPU to cool.
 
-Thresholds come from _shared/safety.yaml:
+Thresholds come from stages/02_run/02_local/references/safety.yaml:
 
   temperature >= warn_c      print a warning, keep going
   temperature >= pause_c     let the current answer finish, then wait until <= resume_c before the next test
@@ -8,13 +8,13 @@ Thresholds come from _shared/safety.yaml:
                              then run the same test again from the start (up to max_thermal_retries)
 
 Plus: a cool-down pause between local tests, a forced break after max_continuous_minutes of work,
-and a CSV log of every reading (stages/02_run/output/_logs/gpu-temps.csv).
+and a CSV log of every reading (stages/02_run/02_local/output/_logs/gpu-temps.csv).
 
 Sensors: nvidia-smi (NVIDIA), rocm-smi (AMD), powermetrics thermal pressure (Apple Silicon,
-needs passwordless sudo for powermetrics; see README). AITESTER_FAKE_GPU="70,85,91,60" replays
+needs passwordless sudo for powermetrics; see stages/02_run/02_local/CONTEXT.md). AITESTER_FAKE_GPU="70,85,91,60" replays
 fake temperatures (used by selftest).
 
-Run it alone to watch your GPU:  python _tools/gpu_guard.py
+Run it alone to watch your GPU:  python stages/02_run/02_local/tools/gpu_guard.py
 """
 from __future__ import annotations
 
@@ -310,13 +310,13 @@ class GpuGuard:
 
 if __name__ == "__main__":
     import sys
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from common import OUT_RUN, load_config
+    sys.path.insert(0, str(next(p for p in Path(__file__).resolve().parents if (p / "_tools" / "common.py").exists()) / "_tools"))
+    from common import OUT_RUN_LOCAL, load_config
     cfg = load_config()
-    g = GpuGuard(cfg["safety"], OUT_RUN / "_logs" / "gpu-watch.csv")
+    g = GpuGuard(cfg["safety"], OUT_RUN_LOCAL / "_logs" / "gpu-watch.csv")
     print(g.describe())
     if not g.active:
-        print("Install your GPU's tool (nvidia-smi / rocm-smi) or see README → GPU heat safety.")
+        print("Install your GPU's tool (nvidia-smi / rocm-smi) or see stages/02_run/02_local/CONTEXT.md.")
         raise SystemExit(1)
     print("Ctrl+C to stop.")
     try:

@@ -1,48 +1,16 @@
-"""Stage 01: read _shared/models.yaml, check each enabled contestant answers, write the roster."""
+"""Stage 01: read _shared/models.yaml, check each enabled contestant answers, write the roster.
+
+Run through `python _tools/run_all.py --stage contestants`.
+"""
 from __future__ import annotations
 
 import time
 from datetime import datetime
 
-from common import OUT_CONTESTANTS, load_yaml, read_frontmatter, slugify, write_check, write_frontmatter, SHARED
-from providers import is_local, make_provider
+from common import OUT_CONTESTANTS, all_specs, select, write_check, write_frontmatter
+from providers import make_provider
 
 ROSTER = OUT_CONTESTANTS / "contestants.md"
-
-
-def all_specs() -> list[dict]:
-    """Every contestant in models.yaml, each with its slug and `local` flag filled in."""
-    data = load_yaml(SHARED / "models.yaml")
-    specs = []
-    for raw in data.get("contestants") or []:
-        spec = dict(raw)
-        spec["slug"] = spec.get("slug") or slugify(spec.get("name") or spec.get("model"))
-        spec["name"] = spec.get("name") or spec["model"]
-        spec["local"] = is_local(spec)
-        specs.append(spec)
-    return specs
-
-
-def select(specs: list[dict], wanted: str | None) -> list[dict]:
-    """--models: comma list of slugs or names, or 'local' / 'cloud'."""
-    if not wanted:
-        return specs
-    keys = [w.strip().lower() for w in wanted.split(",") if w.strip()]
-    out = []
-    for s in specs:
-        tags = {s["slug"], s["name"].lower(), "local" if s["local"] else "cloud"}
-        if tags & set(keys):
-            out.append(s)
-    return out
-
-
-def ready_contestants() -> list[dict]:
-    """The roster stage 02 reads: specs from models.yaml for every contestant marked ready."""
-    if not ROSTER.exists():
-        raise SystemExit("No roster yet: run `python _tools/run_all.py --stage contestants` first.")
-    meta, _ = read_frontmatter(ROSTER)
-    ready = set(meta.get("ready") or [])
-    return [s for s in all_specs() if s["slug"] in ready]
 
 
 def run(args, cfg) -> bool:

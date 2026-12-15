@@ -1,5 +1,6 @@
 ---
 title: Basket total with tax
+description: "lookup x4, calculator"
 difficulty: easy
 tools: [lookup, calculator]
 lookup_table:

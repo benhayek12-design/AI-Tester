@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 
-from common import ROOT, SHARED
+from common import ROOT, SCORE_DIR
 from providers import make_provider
 
 JUDGE_SCHEMA = {
@@ -36,12 +36,13 @@ JUDGE_SCHEMA = {
 }
 
 MAX_ANSWER_CHARS = 30000
+REFERENCES = SCORE_DIR / "02_judge" / "references"   # judge-prompt.md, rubrics/
 
 
 class Judge:
     def __init__(self, cfg: dict):
         self.spec = dict(cfg.get("judge", {}))
-        self.instructions = (SHARED / "judge-prompt.md").read_text(encoding="utf-8")
+        self.instructions = (REFERENCES / "judge-prompt.md").read_text(encoding="utf-8")
         self.provider = make_provider(self.spec, {"max_tokens": self.spec.get("max_tokens", 16000)})
 
     @property
@@ -49,7 +50,7 @@ class Judge:
         return f"{self.spec.get('provider')}:{self.spec.get('model')}"
 
     def score(self, test, answer: str, params: dict) -> tuple[float, str, dict]:
-        rubric_path = ROOT / params.get("rubric", f"_shared/rubrics/{test.category}.md")
+        rubric_path = ROOT / params.get("rubric", (REFERENCES / "rubrics" / f"{test.category}.md").relative_to(ROOT).as_posix())
         rubric = rubric_path.read_text(encoding="utf-8")
         if len(answer) > MAX_ANSWER_CHARS:
             answer = answer[:MAX_ANSWER_CHARS] + "\n[... answer cut here for judging ...]"

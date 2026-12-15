@@ -1,5 +1,6 @@
 ---
 title: Knights and knaves
+description: "pure logic"
 difficulty: medium
 scoring:
   - method: exact_answer

@@ -1,6 +1,7 @@
 """Shared helpers: paths, config, frontmatter files, tests, answer extraction.
 
-Every other script in _tools/ imports this. Standard library + PyYAML only.
+Every script imports this first: it also puts each stage's own `tools/` folder on the import path,
+so a stage script can `import scorers` or `import gpu_guard` by name. Standard library + PyYAML only.
 """
 from __future__ import annotations
 
@@ -27,10 +28,22 @@ SHARED = ROOT / "_shared"
 TESTS = ROOT / "tests"
 STAGES = ROOT / "stages"
 OUT_CONTESTANTS = STAGES / "01_contestants" / "output"
-OUT_RUN = STAGES / "02_run" / "output"
-OUT_SCORE = STAGES / "03_score" / "output"
+RUN_DIR = STAGES / "02_run"                                  # a router: its work happens in two sub-stages
+OUT_RUN_CLOUD = RUN_DIR / "01_cloud" / "output"
+OUT_RUN_LOCAL = RUN_DIR / "02_local" / "output"
+RUN_OUTPUTS = (OUT_RUN_CLOUD, OUT_RUN_LOCAL)
+SCORE_DIR = STAGES / "03_score"                              # a router: script scores, then the judge
+OUT_SCRIPTS = SCORE_DIR / "01_scripts" / "output"
+OUT_JUDGE = SCORE_DIR / "02_judge" / "output"
 OUT_REVIEW = STAGES / "04_review" / "output"
 OUT_LEADERBOARD = STAGES / "05_leaderboard" / "output"
+SAFETY_FILE = RUN_DIR / "02_local" / "references" / "safety.yaml"
+
+# Each stage keeps its own scripts in a `tools/` folder. Module names are unique across all of them.
+TOOL_DIRS = sorted(STAGES.glob("**/tools"))
+for _d in TOOL_DIRS:
+    if str(_d) not in sys.path:
+        sys.path.append(str(_d))
 
 # Statuses a response file can carry.
 FINAL_STATUSES = {"ok", "error", "timeout", "refused"}   # a result; scored (non-ok scores 0)
@@ -45,10 +58,10 @@ def load_yaml(path: Path) -> dict:
 
 
 def load_config() -> dict:
-    """competition.yaml, models.yaml and safety.yaml merged into one dict."""
+    """competition.yaml, models.yaml and stage 02.2's safety.yaml merged into one dict."""
     cfg = load_yaml(SHARED / "competition.yaml")
     cfg["models"] = load_yaml(SHARED / "models.yaml")
-    cfg["safety"] = load_yaml(SHARED / "safety.yaml")
+    cfg["safety"] = load_yaml(SAFETY_FILE)
     return cfg
 
 
@@ -71,6 +84,38 @@ def load_dotenv(path: Path | None = None) -> None:
 def slugify(text: str) -> str:
     s = re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")
     return s or "model"
+
+
+# ---------------------------------------------------------------- contestants (every stage reads these)
+
+def all_specs() -> list[dict]:
+    """Every contestant in _shared/models.yaml, each with its slug and `local` flag filled in."""
+    from providers import is_local
+    specs = []
+    for raw in load_yaml(SHARED / "models.yaml").get("contestants") or []:
+        spec = dict(raw)
+        spec["slug"] = spec.get("slug") or slugify(spec.get("name") or spec.get("model"))
+        spec["name"] = spec.get("name") or spec["model"]
+        spec["local"] = is_local(spec)
+        specs.append(spec)
+    return specs
+
+
+def select(specs: list[dict], wanted: str | None) -> list[dict]:
+    """--models: comma list of slugs or names, or 'local' / 'cloud'."""
+    if not wanted:
+        return specs
+    keys = {w.strip().lower() for w in wanted.split(",") if w.strip()}
+    return [s for s in specs if {s["slug"], s["name"].lower(), "local" if s["local"] else "cloud"} & keys]
+
+
+def ready_contestants() -> list[dict]:
+    """Stage 01's roster: the specs of every contestant it marked ready."""
+    roster = OUT_CONTESTANTS / "contestants.md"
+    if not roster.exists():
+        raise SystemExit("No roster yet: run `python _tools/run_all.py --stage contestants` first.")
+    ready = set(read_frontmatter(roster)[0].get("ready") or [])
+    return [s for s in all_specs() if s["slug"] in ready]
 
 
 # ---------------------------------------------------------------- frontmatter files
@@ -158,9 +203,18 @@ def load_test(test_md: Path) -> Test:
         raise ValueError(f"{test_md}: no '## Prompt' section")
     gen = meta.get("generator")
     if gen:
-        from generators import GENERATORS  # local import: only long-context tests need it
-        t.prompt = GENERATORS[gen["type"]](t, gen)
+        t.prompt = _generators(folder.parent)[gen["type"]](t, gen)
     return t
+
+
+def _generators(category_folder: Path) -> dict:
+    """A category whose prompts are built at run time keeps its builder beside its tests: generators.py."""
+    import importlib.util
+    path = category_folder / "generators.py"
+    spec = importlib.util.spec_from_file_location(f"generators_{category_folder.name.replace('-', '_')}", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod.GENERATORS
 
 
 def strip_fence_wrapper(text: str) -> str:
@@ -186,12 +240,48 @@ def list_tests(categories: list[str] | None = None, only: list[str] | None = Non
     return tests
 
 
-def response_path(model_slug: str, test: Test) -> Path:
-    return OUT_RUN / model_slug / test.category / f"{test.slug}.md"
+def response_path(model_slug: str, test: Test, local: bool) -> Path:
+    """Stage 02.1 writes cloud answers, 02.2 local ones; the rest of the path is the same in every stage."""
+    return (OUT_RUN_LOCAL if local else OUT_RUN_CLOUD) / model_slug / test.category / f"{test.slug}.md"
 
 
-def score_path(model_slug: str, test: Test) -> Path:
-    return OUT_SCORE / model_slug / test.category / f"{test.slug}.md"
+def answer_files(model_slug: str | None = None) -> list[Path]:
+    """Every answer file from both run sub-stages (the _logs/ folders are one level too shallow to match)."""
+    pattern = f"{model_slug}/*/*.md" if model_slug else "*/*/*.md"
+    return sorted(p for out in RUN_OUTPUTS for p in out.glob(pattern))
+
+
+def find_answer(model_slug: str, test_id: str) -> Path | None:
+    for out in RUN_OUTPUTS:
+        p = out / model_slug / f"{test_id}.md"
+        if p.exists():
+            return p
+    return None
+
+
+def scripts_path(model_slug: str, test_id: str) -> Path:
+    return OUT_SCRIPTS / model_slug / f"{test_id}.md"
+
+
+def judge_path(model_slug: str, test_id: str) -> Path:
+    return OUT_JUDGE / model_slug / f"{test_id}.md"
+
+
+def final_score_file(model_slug: str, test_id: str) -> tuple[dict, Path | None]:
+    """The score that counts for one answer: the judge's file when the test needs the judge, else the script score.
+
+    Returns (frontmatter, path). A judged answer the judge has not scored yet comes back with status `pending`.
+    """
+    sp = scripts_path(model_slug, test_id)
+    if not sp.exists():
+        return {}, None
+    meta, _ = read_frontmatter(sp)
+    if meta.get("status") != "needs_judge":
+        return meta, sp
+    jp = judge_path(model_slug, test_id)
+    if jp.exists():
+        return read_frontmatter(jp)[0], jp
+    return {**meta, "status": "pending"}, None
 
 
 def read_response(path: Path) -> tuple[dict, str]:

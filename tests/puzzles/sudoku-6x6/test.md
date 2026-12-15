@@ -1,5 +1,6 @@
 ---
 title: 6x6 sudoku
+description: "rows, columns and 2x3 boxes; givens unchanged"
 difficulty: hard
 scoring:
   - method: grid_puzzle

@@ -1,5 +1,6 @@
 ---
 title: Divisible by 3 or 5, but not 15
+description: "inclusion-exclusion"
 difficulty: medium
 scoring:
   - method: exact_answer

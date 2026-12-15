@@ -1,5 +1,5 @@
 # Competition settings: how answers are asked for, judged and ranked.
-# Contestants are in models.yaml; GPU heat limits are in safety.yaml.
+# Contestants are in models.yaml; GPU heat limits are in stages/02_run/02_local/references/safety.yaml.
 
 contestant_defaults:
   max_tokens: 16000            # answer budget (thinking models spend part of it on thinking)
@@ -17,7 +17,8 @@ auto_context:
   chars_per_token: 3.5         # estimate; lower = bigger windows (safer, more VRAM)
   max_context: null            # a global cap for every local model, e.g. 65536; null = model maximum
 
-# The judge scores open-ended answers (writing, summaries) against _shared/rubrics/.
+# The judge (stage 03.2) scores open-ended answers (writing, summaries) against
+# stages/03_score/02_judge/references/rubrics/.
 # A strong cloud model, as agreed. It never sees which contestant wrote an answer.
 # provider: anthropic = API key (or `ant auth login`); claude_code = your Claude subscription via Claude Code.
 judge:

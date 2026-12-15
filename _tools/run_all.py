@@ -1,39 +1,55 @@
 #!/usr/bin/env python3
 """Run the whole competition, or one stage of it. Run from the workspace root.
 
-    python _tools/run_all.py                      all five stages, stopping at a failed check
-    python _tools/run_all.py --stage run          just one stage (contestants|run|score|review|leaderboard)
+    python _tools/run_all.py                      every stage and sub-stage, stopping at a failed check
+    python _tools/run_all.py --stage run          one stage: contestants|run|score|review|leaderboard
+    python _tools/run_all.py --stage run.local    one sub-stage: run.cloud|run.local|score.scripts|score.judge
     python _tools/run_all.py --models local       only local models (or: cloud, or slugs: a,b)
     python _tools/run_all.py --category coding    only some categories (comma list)
     python _tools/run_all.py --tests coding/lru-cache
-    python _tools/run_all.py --dry-run            show what would be asked, ask nothing
+    python _tools/run_all.py --dry-run            show what stage 02 would ask, ask nothing
 
 Safe to stop (Ctrl+C) and start again: finished answers and scores are kept.
 """
 from __future__ import annotations
 
 import argparse
+import importlib
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common import load_config, load_dotenv  # noqa: E402
-import stage_01_contestants, stage_02_run, stage_03_score, stage_04_review, stage_05_leaderboard  # noqa: E402,E401
+from common import load_config, load_dotenv  # noqa: E402  (also puts every stage's tools/ on the path)
 
+# (key, title, module in that stage's tools/ folder). The order is the pipeline's order.
 STAGES = [
-    ("contestants", "01 contestants: who can answer", stage_01_contestants),
-    ("run", "02 run: every contestant answers every test", stage_02_run),
-    ("score", "03 score: scripts and judge score each answer", stage_03_score),
-    ("review", "04 review: queue a sample for a person", stage_04_review),
-    ("leaderboard", "05 leaderboard: rank the contestants", stage_05_leaderboard),
+    ("contestants", "01 contestants: who can answer", "contestants"),
+    ("run.cloud", "02.1 run, cloud: every cloud contestant answers every test", "run_cloud"),
+    ("run.local", "02.2 run, local: every local contestant answers, under the GPU guard", "run_local"),
+    ("score.scripts", "03.1 score, scripts: every answer scored by script", "score_scripts"),
+    ("score.judge", "03.2 score, judge: the judge scores the open-ended parts", "score_judge"),
+    ("review", "04 review: queue a sample for a person", "review"),
+    ("leaderboard", "05 leaderboard: rank the contestants", "leaderboard"),
 ]
+KEYS = [s[0] for s in STAGES]
+
+
+def expand(names: list[str]) -> list[str]:
+    """`run` means both run sub-stages; `run.local` means just that one."""
+    out = []
+    for n in names:
+        hits = [k for k in KEYS if k == n or k.startswith(n + ".")]
+        if not hits:
+            raise ValueError(n)
+        out += [h for h in hits if h not in out]
+    return out
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--stage", help="comma list of stages to run (default: all)")
+    ap.add_argument("--stage", help="comma list of stages or sub-stages to run (default: all)")
     ap.add_argument("--models", help="comma list of contestant slugs/names, or 'local' / 'cloud'")
     ap.add_argument("--category", help="comma list of test categories")
     ap.add_argument("--tests", help="comma list of test ids (category/name) or names")
@@ -50,19 +66,20 @@ def main(argv=None) -> int:
 
     load_dotenv()
     cfg = load_config()
-    wanted = [s.strip() for s in args.stage.split(",")] if args.stage else [s[0] for s in STAGES]
-    unknown = set(wanted) - {s[0] for s in STAGES}
-    if unknown:
-        ap.error(f"unknown stage(s): {', '.join(sorted(unknown))}")
+    try:
+        wanted = expand([s.strip() for s in args.stage.split(",")]) if args.stage else list(KEYS)
+    except ValueError as e:
+        ap.error(f"unknown stage '{e}'. Stages: contestants, run, score, review, leaderboard; "
+                 f"sub-stages: {', '.join(k for k in KEYS if '.' in k)}")
     t0 = time.monotonic()
-    for key, title, module in STAGES:
-        if key not in wanted:
-            continue
+    todo = [s for s in STAGES if s[0] in wanted]
+    for i, (key, title, module_name) in enumerate(todo):
         print(f"\n=== {title} ===", flush=True)
-        ok = module.run(args, cfg)
-        if args.dry_run and key == "run":
-            break
-        if not ok and not args.keep_going and key != wanted[-1]:
+        ok = importlib.import_module(module_name).run(args, cfg)
+        later = [k for k, _, _ in todo[i + 1:]]
+        if args.dry_run and key.startswith("run.") and not any(k.startswith("run.") for k in later):
+            break  # a dry run asks nothing, so there is nothing to score
+        if not ok and not args.keep_going and later:
             print(f"\nStopped: the {key} check did not pass (see its output/check.md). "
                   "Fix it and run again, or pass --keep-going.")
             return 1

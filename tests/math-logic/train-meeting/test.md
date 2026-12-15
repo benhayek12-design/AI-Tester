@@ -1,5 +1,6 @@
 ---
 title: When do the trains meet?
+description: "multi-step rates and times"
 difficulty: easy
 scoring:
   - method: exact_answer

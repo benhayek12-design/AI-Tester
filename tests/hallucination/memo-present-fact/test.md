@@ -1,5 +1,6 @@
 ---
 title: A fact the memo does give
+description: "control, answerable: the fact is in the text"
 difficulty: easy
 scoring:
   - method: abstain

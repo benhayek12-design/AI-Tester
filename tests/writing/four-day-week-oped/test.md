@@ -1,10 +1,11 @@
 ---
 title: Four-day week op-ed
+description: "persuasive op-ed for a sceptical reader, 250-350 words"
 difficulty: medium
 scoring:
   - method: judge
     weight: 0.8
-    rubric: _shared/rubrics/writing.md
+    rubric: stages/03_score/02_judge/references/rubrics/writing.md
   - method: word_count
     weight: 0.2
     min: 250

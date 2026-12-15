@@ -1,34 +1,54 @@
-"""Stage 02: every ready contestant answers every test. Cloud first, local last (they take longest).
+"""Stage 02, shared by both sub-stages: ask one contestant one test and save the answer as its own file.
 
-One file per answer: stages/02_run/output/<model>/<category>/<test>.md. A finished answer is
-never asked again, so a stopped run picks up where it left off.
+    stages/02_run/01_cloud/output/<model>/<category>/<test>.md     cloud contestants (run_cloud.py)
+    stages/02_run/02_local/output/<model>/<category>/<test>.md     local contestants (run_local.py)
+
+A finished answer is never asked again, so a stopped run picks up where it left off.
 """
 from __future__ import annotations
 
 import copy
 import threading
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime
+from pathlib import Path
 
-from common import (FINAL_STATUSES, OUT_RUN, RETRY_STATUSES, SHARED, list_tests, read_frontmatter, response_path,
-                    sha, write_check, write_frontmatter)
-from gpu_guard import GpuGuard
-from providers import ChatResult, GenerationTimeout, MockProvider, ProviderError, ThermalAbort, make_provider, SUBSCRIPTION_PROVIDERS
-from stage_01_contestants import ready_contestants, select
+from common import (FINAL_STATUSES, RETRY_STATUSES, RUN_DIR, list_tests, read_frontmatter, ready_contestants,
+                    response_path, select, sha, write_check, write_frontmatter)
+from providers import ChatResult, GenerationTimeout, MockProvider, ProviderError, ThermalAbort
 import context_window
 import toolsim
 
-LOG_DIR = OUT_RUN / "_logs"
+SYSTEM_PROMPT_FILE = RUN_DIR / "references" / "contestant-system-prompt.md"
 _print_lock = threading.Lock()
+_log = {"dir": None}
+
+
+def set_log_dir(folder: Path) -> Path:
+    """Each sub-stage keeps its own run log in <its output>/_logs/."""
+    _log["dir"] = folder / "_logs"
+    return _log["dir"]
 
 
 def say(msg: str) -> None:
     with _print_lock:
         print(msg, flush=True)
-        LOG_DIR.mkdir(parents=True, exist_ok=True)
-        with open(LOG_DIR / "run-log.md", "a", encoding="utf-8") as f:
+        if _log["dir"] is None:
+            return
+        _log["dir"].mkdir(parents=True, exist_ok=True)
+        with open(_log["dir"] / "run-log.md", "a", encoding="utf-8") as f:
             f.write(f"- {datetime.now():%Y-%m-%d %H:%M:%S} {msg.strip()}\n")
+
+
+def system_prompt() -> str:
+    return SYSTEM_PROMPT_FILE.read_text(encoding="utf-8").split("\n## Prompt\n", 1)[-1].strip()
+
+
+def plan(args, local: bool) -> tuple[list[dict], list]:
+    """The ready contestants of one kind (cloud or local) after --models, and the tests after --category/--tests."""
+    contestants = [c for c in select(ready_contestants(), args.models) if c["local"] == local]
+    tests = list_tests(args.category.split(",") if args.category else None, args.tests.split(",") if args.tests else None)
+    return contestants, tests
 
 
 def needs_run(path, args) -> bool:
@@ -97,9 +117,10 @@ def ask(provider, spec, test, system, cfg, abort_check, local) -> tuple[ChatResu
     return total, total.text, calls
 
 
-def run_one(spec, provider, test, system, cfg, guard: GpuGuard | None, args) -> str:
-    path = response_path(spec["slug"], test)
+def run_one(spec, provider, test, system, cfg, guard, args) -> str:
+    """Ask, retry on provider errors, and (local only) let the GPU guard cut off and retry. Writes the answer file."""
     local = spec["local"]
+    path = response_path(spec["slug"], test, local)
     meta = {"model": spec["name"], "model_slug": spec["slug"], "provider": spec["provider"], "model_id": spec["model"],
             "local": local, "test": test.id, "prompt_sha": sha(test.prompt),
             "started": datetime.now().isoformat(timespec="seconds")}
@@ -158,81 +179,20 @@ def run_one(spec, provider, test, system, cfg, guard: GpuGuard | None, args) -> 
     return status
 
 
-def run(args, cfg) -> bool:
-    contestants = select(ready_contestants(), args.models)
-    tests = list_tests(args.category.split(",") if args.category else None, args.tests.split(",") if args.tests else None)
-    if not contestants or not tests:
-        print("  nothing to run (no ready contestants or no tests match the filters)")
-        return False if args.dry_run else write_check(OUT_RUN, False, "nothing to run").startswith("pass")
-    system = (SHARED / "contestant-system-prompt.md").read_text(encoding="utf-8").split("\n## Prompt\n", 1)[-1].strip()
-    cloud = [c for c in contestants if not c["local"]]
-    local = [c for c in contestants if c["local"]]
-    jobs_cloud = [(c, t) for c in cloud for t in tests if needs_run(response_path(c["slug"], t), args)]
-    jobs_local = {c["slug"]: [t for t in tests if needs_run(response_path(c["slug"], t), args)] for c in local}
-    n_local = sum(len(v) for v in jobs_local.values())
-    say(f"Run: {len(tests)} tests x {len(contestants)} contestants; to do now: {len(jobs_cloud)} cloud, {n_local} local "
-        f"(already answered ones are skipped)")
-    if args.dry_run:
-        for c, t in jobs_cloud:
-            print(f"  would ask {c['slug']}: {t.id}")
-        for slug, ts in jobs_local.items():
-            for t in ts:
-                print(f"  would ask {slug} (local): {t.id}")
+def check(output: Path, contestants: list[dict], tests: list, kind: str) -> bool:
+    """Write the sub-stage's check.md: pass when every contestant of this kind has an answer file for every test."""
+    if not tests:
+        first = write_check(output, False, "no tests match the --category / --tests filters")
+        say("  check: " + first)
+        return False
+    if not contestants:
+        first = write_check(output, True, f"no {kind} contestants this round: nothing to do")
+        say("  check: " + first)
         return True
-
-    defaults = cfg.get("contestant_defaults", {})
-    # ---- cloud: several at once, they do not touch your GPU
-    if jobs_cloud:
-        providers = {c["slug"]: make_provider(c, defaults) for c in cloud}
-        workers = int(args.cloud_workers or defaults.get("cloud_workers", 4))
-        say(f"Cloud models: {len(jobs_cloud)} answers, {workers} at a time")
-        # A subscription (claude_code, codex) has usage limits: by default 2 of its answers at once,
-        # shared by all models on that subscription.
-        limits: dict = {}
-
-        def limit_key(c):
-            return c["provider"] if c["provider"] in SUBSCRIPTION_PROVIDERS else c["slug"]
-
-        for c in cloud:
-            n = int(c.get("max_parallel", 2 if c["provider"] in SUBSCRIPTION_PROVIDERS else workers))
-            limits.setdefault(limit_key(c), threading.Semaphore(n))
-
-        def limited(c, t):
-            with limits[limit_key(c)]:
-                return run_one(c, providers[c["slug"]], t, system, cfg, None, args)
-
-        with ThreadPoolExecutor(max_workers=workers) as pool:
-            futs = [pool.submit(limited, c, t) for c, t in jobs_cloud]
-            for f in as_completed(futs):
-                f.result()
-
-    # ---- local: one model at a time, one test at a time, under the GPU guard
-    if n_local:
-        guard = GpuGuard(cfg.get("safety", {}), LOG_DIR / "gpu-temps.csv", enabled=not args.no_gpu_guard, say=say)
-        say(guard.describe())
-        if guard.enabled and not guard.active and not cfg.get("safety", {}).get("allow_unmonitored", False):
-            say("  SKIPPING local models: no GPU temperature sensor was found, and running blind is off. "
-                "Install nvidia-smi / rocm-smi (or see README, GPU heat safety), or set allow_unmonitored: true "
-                "in _shared/safety.yaml, or pass --no-gpu-guard.")
-        else:
-            for c in local:
-                todo = jobs_local[c["slug"]]
-                if not todo:
-                    continue
-                # Smallest context first, so a model is reloaded with a bigger window only a few times.
-                todo.sort(key=lambda t: context_need(c, t, system, cfg))
-                say(f"Local model {c['name']}: {len(todo)} tests")
-                provider = make_provider(c, defaults)
-                for i, t in enumerate(todo):
-                    run_one(c, provider, t, system, cfg, guard if guard.active else None, args)
-                provider.unload()
-                guard.reset_peak()
-
-    # ---- check: every contestant has an answer file for every test
     missing, thermal, failed = [], [], []
     for c in contestants:
         for t in tests:
-            p = response_path(c["slug"], t)
+            p = response_path(c["slug"], t, c["local"])
             if not p.exists():
                 missing.append(f"{c['slug']} / {t.id}")
                 continue
@@ -243,9 +203,9 @@ def run(args, cfg) -> bool:
                 failed.append(f"{c['slug']} / {t.id}: {st}")
     details = missing + thermal + failed
     if missing:
-        first = write_check(OUT_RUN, False, f"{len(missing)} answers missing", details)
+        first = write_check(output, False, f"{len(missing)} {kind} answers missing", details)
     else:
-        first = write_check(OUT_RUN, True, f"{len(contestants) * len(tests)} answer files; "
+        first = write_check(output, True, f"{len(contestants) * len(tests)} {kind} answer files; "
                             f"{len(failed)} non-ok results (scored 0), {len(thermal)} thermal-skipped (left out of scores)",
                             details)
     say("  check: " + first)

@@ -1,5 +1,6 @@
 ---
 title: Three needles in 32k tokens
+description: "about 32k tokens; 3 needles at 15%, 55%, 85% depth"
 difficulty: medium
 max_tokens: 2000
 generator:

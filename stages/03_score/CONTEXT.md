@@ -1,26 +1,17 @@
 # 03_score - score every answer
 
-One job: score each answer from stage 02 with the scorers its test lists: scripts for anything with a right answer, the judge model for open-ended writing.
+One job: give every answer from stage 02 a final 0-1 score, using the scorers its test lists. The stage is heavy, so it
+runs as two sub-stages, split where cost and certainty change: scripts first (free, exact, no key), then the judge
+model for the open-ended parts only (paid, needs a key or a subscription).
 
-## Inputs
-- Working (this run): `../02_run/output/`
-- Reference (every run): `../../tests/` (each test's scoring list, hidden tests and judge notes)
-- Reference (every run): `../../_shared/judge-prompt.md`
-- Reference (every run): `../../_shared/rubrics/writing.md`
-- Reference (every run): `../../_shared/rubrics/summarization.md`
-- Reference (every run): `../../_shared/competition.yaml` (`judge:`)
+| Sub-stage | Job | Run alone |
+|---|---|---|
+| [01_scripts](01_scripts/CONTEXT.md) | every answer scored by script; judged tests marked `needs_judge` | `python _tools/run_all.py --stage score.scripts` |
+| [02_judge](02_judge/CONTEXT.md) | the judge scores the open-ended part and combines the score | `python _tools/run_all.py --stage score.judge` |
 
-Do NOT load: `_logs/`, `stages/04_review/`, which contestant wrote an answer (the judge is blind).
+`--stage score` runs both in order; `--rescore` scores again (a person's `human_score` is kept while the answer is unchanged).
 
-## Process
-1. If `../02_run/output/check.md` does not say pass, stop.
-2. Run `python _tools/run_all.py --stage score`. `--no-judge` scores the script parts only (judged parts stay pending); `--rescore` scores again.
-3. Coding answers run on this machine in a temporary folder with a time limit (see `_shared/rules.md`, rule 8).
-4. A score whose answer has not changed is kept; a person's `human_score` is kept as long as the answer it judged is unchanged.
-
-## Outputs
-- `<model>/<category>/<test>.md` -> `output/`: frontmatter `score` (0-1), `parts` (each scorer's result), `judge` (criteria, reasons, confidence), `human_score`, `human_note`; a readable table below.
-- `check.md` -> `output/`
-
-## Check
-The script writes `check.md`: `pass` when every answer has a final score, `fail` while any judged part is pending (no judge key, judge error).
+## Which file holds an answer's final score
+Every answer has a script score in `01_scripts/output/<model>/<category>/<test>.md`. If its `status` is
+`needs_judge`, the final score is the judge's file at the same path under `02_judge/output/`; otherwise the script
+score is final. `final_score_file()` in `_tools/common.py` applies this rule for every later stage.

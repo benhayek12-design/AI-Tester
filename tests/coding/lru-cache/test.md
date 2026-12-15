@@ -1,5 +1,6 @@
 ---
 title: LRU cache
+description: "a data structure with eviction order and speed"
 difficulty: medium
 scoring:
   - method: unit_tests

@@ -1,10 +1,11 @@
 ---
 title: Decisions and action items from a meeting
+description: "a meeting transcript into decisions and owned action items"
 difficulty: medium
 scoring:
   - method: judge
     weight: 0.8
-    rubric: _shared/rubrics/summarization.md
+    rubric: stages/03_score/02_judge/references/rubrics/summarization.md
   - method: text_rules
     weight: 0.2
     must_include: [Priya, Marcus, Sofia, "12 June"]

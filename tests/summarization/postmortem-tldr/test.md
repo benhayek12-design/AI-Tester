@@ -1,10 +1,11 @@
 ---
 title: Three-bullet postmortem TL;DR
+description: "an incident postmortem into exactly 3 bullets"
 difficulty: medium
 scoring:
   - method: judge
     weight: 0.75
-    rubric: _shared/rubrics/summarization.md
+    rubric: stages/03_score/02_judge/references/rubrics/summarization.md
   - method: text_rules
     weight: 0.25
     bullet_count: 3

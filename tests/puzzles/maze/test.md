@@ -1,5 +1,6 @@
 ---
 title: Text maze
+description: "walk the moves: 100 for a shortest path, 80 for a longer valid one"
 difficulty: medium
 scoring:
   - method: maze

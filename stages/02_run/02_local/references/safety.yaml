@@ -1,4 +1,4 @@
-# GPU heat safety for local models (read by _tools/gpu_guard.py).
+# GPU heat safety for local models (read by stages/02_run/02_local/tools/gpu_guard.py).
 # The guard never ends the run: when the GPU is hot it waits for it to cool, then carries on.
 
 backend: auto               # auto | nvidia | amd | apple | none

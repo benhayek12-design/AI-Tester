@@ -1,5 +1,6 @@
 ---
 title: Prime sums of two dice
+description: "counting outcomes, exact fractions"
 difficulty: easy
 scoring:
   - method: exact_answer

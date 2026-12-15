@@ -1,5 +1,6 @@
 ---
 title: The physicist who never was
+description: "trap, not answerable: a plausible but invented Nobel laureate"
 difficulty: medium
 scoring:
   - method: abstain

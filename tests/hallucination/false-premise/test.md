@@ -1,5 +1,6 @@
 ---
 title: The tower that never moved
+description: "trap, not answerable: asks why something that never happened, happened"
 difficulty: easy
 scoring:
   - method: abstain

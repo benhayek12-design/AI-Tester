@@ -1,5 +1,6 @@
 ---
 title: Budget per person
+description: "lookup chain (person -> department -> budget), calculator"
 difficulty: medium
 tools: [lookup, calculator]
 lookup_table:

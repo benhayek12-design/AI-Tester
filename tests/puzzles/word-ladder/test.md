@@ -1,5 +1,6 @@
 ---
 title: Word ladder
+description: "every step one letter, every word allowed: 100 shortest, 70 longer"
 difficulty: medium
 scoring:
   - method: word_ladder

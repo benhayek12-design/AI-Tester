@@ -1,5 +1,6 @@
 ---
 title: Clean up a contact list
+description: "a jumbled contact list with duplicates"
 difficulty: medium
 scoring:
   - method: json_match

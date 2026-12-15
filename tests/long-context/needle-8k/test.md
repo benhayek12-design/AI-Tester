@@ -1,5 +1,6 @@
 ---
 title: One needle in 8k tokens
+description: "about 8k tokens; 1 needle at 40% depth"
 difficulty: easy
 max_tokens: 2000
 generator:

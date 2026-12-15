@@ -1,10 +1,11 @@
 ---
 title: The lighthouse story
+description: "short fiction, 300-400 words, fixed elements"
 difficulty: medium
 scoring:
   - method: judge
     weight: 0.7
-    rubric: _shared/rubrics/writing.md
+    rubric: stages/03_score/02_judge/references/rubrics/writing.md
   - method: word_count
     weight: 0.15
     min: 300

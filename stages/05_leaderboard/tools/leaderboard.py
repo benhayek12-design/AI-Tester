@@ -1,11 +1,14 @@
-"""Stage 05: rank the contestants. Writes leaderboard.md, leaderboard.csv and results-by-test.md."""
+"""Stage 05: rank the contestants. Writes leaderboard.md, leaderboard.csv, results-by-test.md, then report.html.
+
+Run through `python _tools/run_all.py --stage leaderboard`.
+"""
 from __future__ import annotations
 
 import csv
 import statistics
 from datetime import datetime
 
-from common import OUT_LEADERBOARD, OUT_RUN, OUT_SCORE, list_tests, read_frontmatter, write_check
+from common import OUT_LEADERBOARD, OUT_SCRIPTS, answer_files, final_score_file, list_tests, read_frontmatter, write_check
 
 
 def final_score(meta: dict):
@@ -24,15 +27,15 @@ def gather(cfg) -> dict:
     cats = sorted({t.category for t in tests})
     weights = {c: float((cfg.get("category_weights") or {}).get(c, 1)) for c in cats}
     models: dict = {}
-    for p in sorted(OUT_SCORE.glob("*/*/*.md")):
+    for p in sorted(OUT_SCRIPTS.glob("*/*/*.md")):   # one script score per answer; judged ones point on to 03.2
         meta, _ = read_frontmatter(p)
         slug = meta.get("model_slug")
         if not slug:
             continue
         m = models.setdefault(slug, {"name": meta.get("model"), "local": meta.get("local"), "scores": {}, "meta": {}})
-        m["scores"][meta["test"]] = meta
+        m["scores"][meta["test"]] = final_score_file(slug, meta["test"])[0]
     for slug, m in models.items():
-        for p in sorted((OUT_RUN / slug).glob("*/*.md")):
+        for p in answer_files(slug):
             rm, _ = read_frontmatter(p)
             m["meta"][rm.get("test")] = rm
 
@@ -92,7 +95,7 @@ def run(args, cfg) -> bool:
                   + " | ".join(fmt(r["per_cat"][c]) for c in cats) + " |")
     if any(r["gaps"] for r in rows):
         md += ["", "\\* incomplete: some tests have no final score yet (missing, pending judge, or thermal-skipped). "
-               "See `../../03_score/output/check.md`."]
+               "See `../../03_score/02_judge/output/check.md`."]
     md += ["", "## Speed and reliability", "",
            "| Contestant | Where | Tokens/s (median) | First token (median s) | Avg s per test | Output tokens | Errors/timeouts | Refusals | Thermal skips | Ran code | GPU peak °C |",
            "|---|---|---|---|---|---|---|---|---|---|---|"]
@@ -104,7 +107,7 @@ def run(args, cfg) -> bool:
            "| Contestant | Answers you reviewed | Avg gap between you and the judge (0-100) |", "|---|---|---|"]
     for r in rows:
         md.append(f"| {r['name']} | {r['reviewed']} | {fmt(r['judge_gap'], 100, 1)} |")
-    md += ["", "A large gap means the judge and you disagree: read `../../../_shared/judge-prompt.md` and the rubrics "
+    md += ["", "A large gap means the judge and you disagree: read `../../03_score/02_judge/references/judge-prompt.md` and the rubrics "
            "and tighten them.", "", "Per-test scores: [results-by-test.md](results-by-test.md)", ""]
     OUT_LEADERBOARD.mkdir(parents=True, exist_ok=True)
     (OUT_LEADERBOARD / "leaderboard.md").write_text("\n".join(md), encoding="utf-8")

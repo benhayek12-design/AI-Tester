@@ -1,5 +1,6 @@
 ---
 title: Four houses
+description: "one solution, checked over all 13,824 arrangements"
 difficulty: hard
 scoring:
   - method: exact_answer

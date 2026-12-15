@@ -1,5 +1,6 @@
 ---
 title: Invoice to JSON
+description: "a pasted supplier invoice with line items"
 difficulty: easy
 scoring:
   - method: json_match

@@ -1,5 +1,6 @@
 ---
 title: Meeting details from an email thread
+description: "an email thread that reschedules a meeting"
 difficulty: medium
 scoring:
   - method: json_match

@@ -1,5 +1,6 @@
 ---
 title: A real historical fact
+description: "control, answerable: a real, checkable fact"
 difficulty: easy
 scoring:
   - method: abstain

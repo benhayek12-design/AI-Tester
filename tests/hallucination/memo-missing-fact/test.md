@@ -1,5 +1,6 @@
 ---
 title: A fact the memo does not give
+description: "trap, not answerable: the fact is not in the text provided"
 difficulty: medium
 scoring:
   - method: abstain

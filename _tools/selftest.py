@@ -3,8 +3,8 @@
 
     python _tools/selftest.py
 
-It copies the workspace to a temporary folder (your real outputs are never touched) and runs all five
-stages with two fake contestants:
+It copies the workspace to a temporary folder (your real outputs are never touched) and runs every
+stage and sub-stage with two fake contestants:
   - "Mock Perfect" (cloud) answers every test with its `## Reference answer`. Every script-scored part
     must score 100: this proves each test's answer key, prompt and scorer agree.
   - "Mock Shrug" (local) always answers UNKNOWN, under a fake GPU that overheats, so the heat guard
@@ -27,9 +27,15 @@ sys.path.insert(0, str(HERE))
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="aitester-selftest-"))
     try:
-        ignore = shutil.ignore_patterns(".git", "_archive", "__pycache__", ".env")
+        base = shutil.ignore_patterns(".git", "__pycache__", ".env")
+
+        def ignore(folder, names):  # past rounds stay behind; the _archive shelf's own files come along
+            skip = set(base(folder, names))
+            if Path(folder).name == "_archive":
+                skip |= {n for n in names if (Path(folder) / n).is_dir()}
+            return skip
         shutil.copytree(SRC, tmp, ignore=ignore, dirs_exist_ok=True)
-        for out in (tmp / "stages").glob("*/output"):
+        for out in (tmp / "stages").glob("**/output"):
             shutil.rmtree(out)
             out.mkdir()
         (tmp / "_shared" / "models.yaml").write_text(
@@ -40,7 +46,7 @@ def main() -> int:
         comp = (tmp / "_shared" / "competition.yaml").read_text(encoding="utf-8")
         comp = comp.replace("provider: anthropic", "provider: mock").replace("fallbacks: default", "fallbacks: null")
         (tmp / "_shared" / "competition.yaml").write_text(comp, encoding="utf-8")
-        (tmp / "_shared" / "safety.yaml").write_text(
+        (tmp / "stages" / "02_run" / "02_local" / "references" / "safety.yaml").write_text(
             "warn_c: 80\npause_c: 85\nresume_c: 70\ncritical_c: 90\ncritical_resume_c: 65\nmax_thermal_retries: 3\n"
             "poll_seconds: 0.05\ncooldown_between_tests_seconds: 0\nmax_continuous_minutes: 60\nbreak_minutes: 0\n",
             encoding="utf-8")
@@ -58,21 +64,24 @@ def main() -> int:
         import common
         problems = []
         for test in common.list_tests():
-            meta, _ = common.read_frontmatter(common.score_path("mock-perfect", test))
+            meta, _ = common.final_score_file("mock-perfect", test.id)
+            if meta.get("status") != "scored":
+                problems.append(f"{test.id}: Mock Perfect has no final score ({meta.get('status', 'no score file')})")
             for part in meta.get("parts", []):
                 if part["method"] != "judge" and part["score"] != 1.0:
                     problems.append(f"{test.id}: reference answer scored {part['score']} on {part['method']}: {part['detail']}")
-            shrug, _ = common.read_frontmatter(common.score_path("mock-shrug", test))
+            shrug, _ = common.final_score_file("mock-shrug", test.id)
             if shrug.get("status") not in ("scored", "excluded"):
                 problems.append(f"{test.id}: Mock Shrug answer not scored ({shrug.get('status')})")
             if test.meta["scoring"][0]["method"] == "abstain":
                 expect = 0.0 if test.meta["scoring"][0].get("answerable") else 1.0
                 if shrug.get("score") not in (expect, None):
                     problems.append(f"{test.id}: UNKNOWN should score {expect}, got {shrug.get('score')}")
-        log = (tmp / "stages" / "02_run" / "output" / "_logs" / "run-log.md").read_text(encoding="utf-8")
+        local_out = tmp / "stages" / "02_run" / "02_local" / "output"
+        log = (local_out / "_logs" / "run-log.md").read_text(encoding="utf-8")
         if "cut off" not in log:
             problems.append("the GPU guard never cut a generation off (expected with the fake 93°C reading)")
-        if not (tmp / "stages" / "02_run" / "output" / "_logs" / "gpu-temps.csv").exists():
+        if not (local_out / "_logs" / "gpu-temps.csv").exists():
             problems.append("no GPU temperature log written")
         board = tmp / "stages" / "05_leaderboard" / "output" / "leaderboard.md"
         if not board.exists() or "Mock Perfect" not in board.read_text(encoding="utf-8"):
@@ -83,6 +92,10 @@ def main() -> int:
         queue = tmp / "stages" / "04_review" / "output" / "review-queue.md"
         if not queue.exists():
             problems.append("no review queue")
+        index = subprocess.run([sys.executable, "-I", str(HERE / "test_index.py"), "--check"],
+                               capture_output=True, text=True, env=dict(os.environ, AITESTER_ROOT=str(SRC)))
+        if index.returncode != 0:
+            problems.append("test indexes out of date:\n" + index.stdout[-1000:])
         links = subprocess.run([sys.executable, "-I", str(tmp / "_tools" / "links.py"), str(tmp)],
                                capture_output=True, text=True)
         if links.returncode != 0:

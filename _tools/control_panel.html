@@ -213,8 +213,9 @@
     <button class="b main" onclick="openReport()">Open report</button>
     <a onclick="openFile('stages/05_leaderboard/output/results-by-test.md')">Per test</a><span class="muted">·</span>
     <a onclick="openFile('stages/05_leaderboard/output/leaderboard.csv')">CSV</a><span class="muted">·</span>
-    <a onclick="openFile('stages/02_run/output/_logs/run-log.md')">Run log</a><span class="muted">·</span>
-    <a onclick="openFile('stages/02_run/output/_logs/gpu-temps.csv')">GPU log</a></div>
+    <a onclick="openFile('stages/02_run/01_cloud/output/_logs/run-log.md')">Cloud log</a><span class="muted">·</span>
+    <a onclick="openFile('stages/02_run/02_local/output/_logs/run-log.md')">Local log</a><span class="muted">·</span>
+    <a onclick="openFile('stages/02_run/02_local/output/_logs/gpu-temps.csv')">GPU log</a></div>
   <div class="card md" id="board" style="margin-top:16px"><div class="empty">No results yet. Run the competition from Home.</div></div>
   <h2 id="rvHead">Spot-check</h2>
   <p class="muted small" style="margin-top:-6px">A small sample of judge-scored answers. Give your own 0-10 to any you have time for; it replaces the judge's. Skipped ones keep the judge's score.</p>
@@ -302,7 +303,7 @@ function showStep() {
   $("#stepInfo").innerHTML = `<div class="card"><div class="row"><div class="grow"><b>Step ${selStep + 1}</b> <span class="muted">· ${esc(s.state)}</span>
     <div class="muted small" style="margin-top:4px">${esc(s.detail || (s.state === "not run" ? "This step has not run yet." : s.files + " files"))}</div></div>
     <button class="b" onclick="runStage('${s.key}')">Run this step</button>
-    ${s.state !== "not run" ? `<button class="b ghost" onclick="openFile('stages/${s.folder}/output/check.md')">Check</button>` : ""}
+    ${s.state !== "not run" ? `<button class="b ghost" onclick="openFile('${s.check}')">Check</button>` : ""}
     <button class="b ghost" onclick="openFile('${s.contract}')">How it works</button></div></div>`;
 }
 
@@ -383,7 +384,7 @@ async function pollGpu() {
     $("#gpuLimits").textContent = `warn ${g.warn_c}° · pause ${g.pause_c}° · cut-off ${g.critical_c}°`; $("#gpuShort").textContent = `${Math.round(t)}°C now`;
   } else {
     st.querySelector(".dot").className = "dot"; st.querySelector("em").textContent = g && g.active ? "GPU ?" : "No GPU sensor";
-    $("#gpuText").textContent = g && g.active ? "The sensor did not answer." : "No GPU temperature sensor found: local models will be skipped (see README)."; $("#gpuShort").textContent = "no sensor";
+    $("#gpuText").textContent = g && g.active ? "The sensor did not answer." : "No GPU temperature sensor found: local models will be skipped (see stages/02_run/02_local/CONTEXT.md)."; $("#gpuShort").textContent = "no sensor";
   }
   setTimeout(pollGpu, 5000);
 }
@@ -491,7 +492,7 @@ function renderScripts() {
   $("#scripts").innerHTML = OV.scripts.map(s => `<div class="script"><div><b>${esc(s.title)}</b> <a class="small" onclick="openFile('${s.file}')">${esc(s.file)}</a></div>
     <div>${s.kind ? `<button class="b" onclick="runScript('${s.kind}')">Run</button>` : ""}</div><p>${esc(s.what)}</p>
     <div class="cmdrow"><pre class="cmd">${esc(s.cmd)}</pre><button class="b ghost" onclick='copy(${J(s.cmd)})'>Copy</button></div></div>`).join("")
-    + `<p class="muted small">Run commands from the AI-Tester folder. On Windows, use <code>py</code> instead of <code>python</code>. The stage scripts (<code>_tools/stage_0*.py</code>) are run by run_all.py; <a onclick="openFile('_tools/CONTEXT.md')">what each file in _tools does</a>.</p>`;
+    + `<p class="muted small">Run commands from the AI-Tester folder. On Windows, use <code>py</code> instead of <code>python</code>. Each stage keeps its own scripts in its <code>tools/</code> folder, run by run_all.py; <a onclick="openFile('_tools/CONTEXT.md')">what each shared file in _tools does</a>.</p>`;
 }
 function openReport() { window.open("/report", "_blank", "noopener"); }
 function runScript(kind) {

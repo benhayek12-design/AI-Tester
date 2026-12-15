@@ -1,5 +1,6 @@
 ---
 title: Fix the calendar helpers
+description: "planted bugs: leap-year rule, off-by-one month lookup"
 difficulty: medium
 scoring:
   - method: unit_tests

@@ -1,5 +1,6 @@
 ---
 title: Fix the invoice code
+description: "planted bugs: mutable default argument, wrong discount maths, unreachable branch"
 difficulty: medium
 scoring:
   - method: unit_tests

@@ -1,5 +1,6 @@
 ---
 title: One needle in 100k tokens
+description: "about 100k tokens; 1 needle at 62% depth"
 difficulty: hard
 max_tokens: 2000
 timeout_seconds: 900
