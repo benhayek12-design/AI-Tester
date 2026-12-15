@@ -1,0 +1,68 @@
+# Contestants. Add one entry per model, then set `enabled: true`.
+# Every field but name/provider/model is optional. API keys go in .env (copy .env.example), never here.
+#
+# provider: anthropic | openai | gemini | ollama | openai_compatible (LM Studio, llama.cpp, vLLM, OpenRouter...)
+# local:    worked out for you (ollama, or a localhost base_url, is local). Local models run last,
+#           one at a time, under the GPU heat guard.
+# slug:     folder name for this model's results; made from `name` if left out. Keep it once results exist.
+#
+# Run `python _tools/run_all.py --stage contestants` to check that each one answers.
+
+contestants:
+
+  # ---- cloud examples -------------------------------------------------------------
+  - name: Claude Opus 5.5
+    provider: anthropic
+    model: claude-opus-5-5
+    effort: high               # low | medium | high | xhigh | max (Claude's thinking depth)
+    enabled: false
+
+  - name: Claude Sonnet 5.5
+    provider: anthropic
+    model: claude-sonnet-5-5
+    enabled: false
+
+  - name: GPT (fill in a model id)
+    provider: openai
+    model: your-openai-model-id
+    # reasoning_effort: medium # only for OpenAI reasoning models
+    enabled: false
+
+  - name: Gemini (fill in a model id)
+    provider: gemini
+    model: your-gemini-model-id
+    enabled: false
+
+  - name: OpenRouter model (fill in)
+    provider: openai_compatible
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    model: vendor/model-name
+    enabled: false
+
+  # ---- local examples (these take longest; the GPU guard watches them) ---------------
+  - name: Llama 3.1 8B (Ollama)
+    provider: ollama
+    model: llama3.1:8b
+    options:
+      num_ctx: 40960           # context window. Ollama's default is small and silently cuts long prompts;
+                               # long-context tests: 40960 covers the 8k and 32k tests; the 100k test needs 131072
+    enabled: false
+
+  - name: Qwen (Ollama, fill in)
+    provider: ollama
+    model: qwen3:8b
+    options: {num_ctx: 40960}
+    enabled: false
+
+  - name: LM Studio model (fill in)
+    provider: openai_compatible
+    base_url: http://localhost:1234/v1
+    model: loaded-model-id
+    enabled: false
+
+  - name: llama.cpp server
+    provider: openai_compatible
+    base_url: http://localhost:8080/v1
+    model: local
+    enabled: false

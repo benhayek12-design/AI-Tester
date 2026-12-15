@@ -1,0 +1,40 @@
+# Competition settings: how answers are asked for, judged and ranked.
+# Contestants are in models.yaml; GPU heat limits are in safety.yaml.
+
+contestant_defaults:
+  max_tokens: 16000            # answer budget (thinking models spend part of it on thinking)
+  temperature: null            # null = each provider's default. Claude ignores this (it rejects sampling settings)
+  timeout_seconds: 600         # per test, cloud models; a test can set its own timeout_seconds
+  local_timeout_multiplier: 3  # local models get 3x as long
+  cloud_workers: 4             # cloud answers asked in parallel (local models always go one at a time)
+  error_retries: 2             # network/API errors retried before the answer is recorded as an error
+
+# The judge scores open-ended answers (writing, summaries) against _shared/rubrics/.
+# A strong cloud model, as agreed. It never sees which contestant wrote an answer.
+judge:
+  provider: anthropic
+  model: claude-opus-5-5
+  effort: high                 # how hard it thinks: low | medium | high | xhigh | max
+  fallbacks: default           # if Claude declines to judge an answer, Anthropic re-runs it on a fallback model
+  max_tokens: 16000
+  timeout_seconds: 600
+  workers: 4                   # answers judged in parallel
+
+# Human spot-checks (stage 04). You only review a sample; everything else keeps the judge's score.
+review:
+  per_model_category: 1        # random answers per contestant per judged category
+  max_items: 30                # the queue never grows past this
+  seed: 7                      # same seed, same picks
+
+# Overall score = weighted mean of category scores. Missing categories count 1.
+category_weights:
+  coding: 1
+  debugging: 1
+  math-logic: 1
+  data-extraction: 1
+  long-context: 1
+  hallucination: 1
+  puzzles: 1
+  tool-use: 1
+  writing: 1
+  summarization: 1

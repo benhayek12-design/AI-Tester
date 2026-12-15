@@ -1,0 +1,21 @@
+# GPU heat safety for local models (read by _tools/gpu_guard.py).
+# The guard never ends the run: when the GPU is hot it waits for it to cool, then carries on.
+
+backend: auto               # auto | nvidia | amd | apple | none
+gpu_indices: []             # which GPUs to watch; empty = all (the hottest one counts)
+
+warn_c: 80                  # print a warning
+pause_c: 85                 # finish the current answer, then wait before the next test...
+resume_c: 70                # ...until the GPU is back down to this
+critical_c: 90              # cut the current answer off at once and let the GPU cool...
+critical_resume_c: 65       # ...down to this, then ask that same test again from the start
+max_thermal_retries: 3      # after this many cut-offs on one test, skip it (it is left out of scores, not
+                            # scored 0) and move on; the next run tries it again
+
+poll_seconds: 5             # how often the temperature is read during an answer
+cooldown_between_tests_seconds: 10
+max_continuous_minutes: 45  # after this much work in a row...
+break_minutes: 5            # ...take a break this long
+vram_warn_percent: 95
+
+allow_unmonitored: false    # false: no temperature sensor found = local models are skipped, not run blind
