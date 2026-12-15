@@ -18,6 +18,7 @@ Every contestant model answers the same bank of tests; scripts and a judge model
 | If | Go to | Then stop at |
 |---|---|---|
 | starting a competition | [01_contestants](stages/01_contestants/CONTEXT.md), or run `python _tools/run_all.py` for all stages | each stage's `output/check.md` |
+| a person wants buttons | `python _tools/control_panel.py` (or double-click `control-panel.bat` / `control-panel.command`) | the page in their browser |
 | a stage's check passed | the next numbered stage | its check |
 | adding or editing a contestant | [_shared/models.yaml](_shared/models.yaml) | stage 01 check |
 | adding a test | [tests/CONTEXT.md](tests/CONTEXT.md) | `python _tools/selftest.py` passes |

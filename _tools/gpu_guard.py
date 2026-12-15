@@ -155,7 +155,7 @@ def detect_backend(choice: str = "auto"):
 # ---------------------------------------------------------------- guard
 
 class GpuGuard:
-    def __init__(self, safety: dict, log_path: Path, enabled: bool = True, say=print):
+    def __init__(self, safety: dict, log_path: Path | None, enabled: bool = True, say=print):
         s = safety or {}
         self.warn_c = float(s.get("warn_c", 80))
         self.pause_c = float(s.get("pause_c", 85))
@@ -205,6 +205,8 @@ class GpuGuard:
         return r
 
     def _log(self, r: Reading) -> None:
+        if self.log_path is None:  # the control panel reads without logging
+            return
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         new = not self.log_path.exists()
         with open(self.log_path, "a", newline="", encoding="utf-8") as f:

@@ -63,6 +63,8 @@ def run(args, cfg) -> bool:
             try:
                 p = make_provider(s, defaults)
                 t0 = time.monotonic()
+                if s["local"]:
+                    p.ensure_context(1000, cfg)  # LM Studio: load the model now, small window
                 p.chat([{"role": "user", "content": "Reply with the single word OK."}], "",
                        max_tokens=int(s.get("ping_max_tokens", 2000)), timeout_s=300)
                 print(f"  ready     {s['name']} ({s['provider']}:{s['model']}) answered in {time.monotonic() - t0:.1f}s")

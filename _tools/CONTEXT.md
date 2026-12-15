@@ -4,9 +4,11 @@ Run everything from the workspace root. Python 3.10+, `pip install -r requiremen
 
 | Script | Job |
 |---|---|
+| `control_panel.py` + `control_panel.html` | a local web page (127.0.0.1 only) with buttons for everything below |
 | `run_all.py` | the entry point: all stages, or `--stage <name>`; `--help` lists every option |
 | `stage_01_contestants.py` ... `stage_05_leaderboard.py` | one module per stage, called by run_all |
-| `providers.py` | talks to Claude (Anthropic SDK), OpenAI, Gemini, Ollama, any OpenAI-compatible server, and a mock |
+| `providers.py` | talks to Claude (Anthropic SDK, or your subscription via Claude Code), OpenAI, Gemini, LM Studio, Ollama, any OpenAI-compatible server, and a mock |
+| `context_window.py` | sizes each local model's context window for each test |
 | `gpu_guard.py` | GPU heat safety; `python _tools/gpu_guard.py` alone shows live temperatures |
 | `scorers.py` | every script scorer (unit tests, exact answers, JSON, puzzles, tool use, text rules) |
 | `judge.py` | the judge model, with a fixed JSON reply shape |

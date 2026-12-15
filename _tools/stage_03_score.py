@@ -127,7 +127,10 @@ def run(args, cfg) -> bool:
         print("  nothing to score: run stage 02 first")
         return write_check(OUT_SCORE, False, "no answers to score") == "pass"
     judge, judge_err = load_judge(cfg, args)
-    workers = int(cfg.get("judge", {}).get("workers", 4))
+    jspec = cfg.get("judge", {})
+    workers = int(jspec.get("workers", 4))
+    if jspec.get("provider") == "claude_code":
+        workers = min(workers, 2)  # a subscription has usage limits
     print(f"  scoring {len(jobs)} answers ({'judge: ' + judge.name if judge else judge_err})")
     results = []
     with ThreadPoolExecutor(max_workers=workers) as pool:

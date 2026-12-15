@@ -1,9 +1,15 @@
 # Contestants. Add one entry per model, then set `enabled: true`.
 # Every field but name/provider/model is optional. API keys go in .env (copy .env.example), never here.
 #
-# provider: anthropic | openai | gemini | ollama | openai_compatible (LM Studio, llama.cpp, vLLM, OpenRouter...)
-# local:    worked out for you (ollama, or a localhost base_url, is local). Local models run last,
-#           one at a time, under the GPU heat guard.
+# Easiest: the control panel (python _tools/control_panel.py) finds your LM Studio / Ollama models and
+# adds them here, and switches contestants on and off. Comments in this file are kept.
+#
+# provider: anthropic (API key) | claude_code (your Claude subscription) | openai | gemini
+#           | lmstudio | ollama | openai_compatible (llama.cpp, vLLM, OpenRouter...)
+# local:    worked out for you (lmstudio, ollama, or a localhost base_url, is local). Local models run
+#           last, one at a time, under the GPU heat guard.
+# context:  local models only. `auto` (default) sizes the context window for each test; or a number.
+# max_context: optional cap on that window, if large windows run out of VRAM on your GPU.
 # slug:     folder name for this model's results; made from `name` if left out. Keep it once results exist.
 #
 # Run `python _tools/run_all.py --stage contestants` to check that each one answers.
@@ -11,6 +17,12 @@
 contestants:
 
   # ---- cloud examples -------------------------------------------------------------
+  - name: Claude Opus 5.5 (subscription)
+    provider: claude_code      # runs through Claude Code signed in with your Claude plan: no API key,
+    model: claude-opus-5-5     # plan usage limits apply. Install Claude Code and run `claude` once to sign in.
+    effort: high
+    enabled: false
+
   - name: Claude Opus 5.5
     provider: anthropic
     model: claude-opus-5-5
@@ -41,28 +53,23 @@ contestants:
     enabled: false
 
   # ---- local examples (these take longest; the GPU guard watches them) ---------------
+  - name: LM Studio model (fill in)
+    provider: lmstudio         # LM Studio 0.4+ with its server started (Developer tab). The model is loaded
+                               # with a context window sized for each test, and unloaded at the end.
+    model: qwen/qwen3-8b       # the model key, as LM Studio lists it
+    context: auto
+    # max_context: 65536       # cap the window if your VRAM runs out
+    enabled: false
+
   - name: Llama 3.1 8B (Ollama)
     provider: ollama
     model: llama3.1:8b
-    options:
-      num_ctx: 40960           # context window. Ollama's default is small and silently cuts long prompts;
-                               # long-context tests: 40960 covers the 8k and 32k tests; the 100k test needs 131072
-    enabled: false
-
-  - name: Qwen (Ollama, fill in)
-    provider: ollama
-    model: qwen3:8b
-    options: {num_ctx: 40960}
-    enabled: false
-
-  - name: LM Studio model (fill in)
-    provider: openai_compatible
-    base_url: http://localhost:1234/v1
-    model: loaded-model-id
+    context: auto              # Ollama's default window is small and silently cuts long prompts;
+                               # auto sizes it per test (the 100k test needs about 131072)
     enabled: false
 
   - name: llama.cpp server
     provider: openai_compatible
     base_url: http://localhost:8080/v1
-    model: local
+    model: local               # llama.cpp fixes its window at start-up: launch it with -c 131072
     enabled: false

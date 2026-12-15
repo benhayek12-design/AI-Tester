@@ -16,8 +16,11 @@ import http.client
 import json
 import os
 import queue
+import shutil
 import socket
 import ssl
+import subprocess
+import tempfile
 import threading
 import time
 import urllib.parse
@@ -52,7 +55,7 @@ class ChatResult:
 def is_local(spec: dict) -> bool:
     if "local" in spec:
         return bool(spec["local"])
-    if spec.get("provider") == "ollama":
+    if spec.get("provider") in ("ollama", "lmstudio"):
         return True
     host = urllib.parse.urlparse(spec.get("base_url", "")).hostname or ""
     return host in ("localhost", "127.0.0.1", "0.0.0.0", "::1") or host.endswith(".local")
@@ -143,6 +146,25 @@ def stream_lines(url: str, headers: dict, body: dict, on_line, *, timeout_s: flo
             raise val if isinstance(val, ProviderError) else ProviderError(f"{type(val).__name__}: {val}")
 
 
+def request_json(method: str, url: str, body: dict | None = None, headers: dict | None = None,
+                 timeout: float = 60):
+    """One plain (non-streaming) JSON request. Raises ProviderError on HTTP errors."""
+    conn, path = _connect(url, timeout)
+    try:
+        data = json.dumps(body).encode() if body is not None else None
+        hdrs = {"Content-Type": "application/json", **(headers or {})}
+        conn.request(method, path, body=data, headers=hdrs)
+        resp = conn.getresponse()
+        raw = resp.read()
+        if resp.status >= 400:
+            raise ProviderError(f"HTTP {resp.status} from {url}: {raw[:500].decode(errors='replace')}")
+        return json.loads(raw or b"null")
+    except (OSError, http.client.HTTPException) as e:
+        raise ProviderError(f"cannot reach {url}: {e}") from e
+    finally:
+        conn.close()
+
+
 # ---------------------------------------------------------------- providers
 
 class Provider:
@@ -160,8 +182,18 @@ class Provider:
              timeout_s: float = 600, abort_check=None, json_schema: dict | None = None) -> ChatResult:
         raise NotImplementedError
 
+    def ensure_context(self, need: int, cfg: dict) -> dict:
+        """Make sure the context window holds `need` tokens. Returns facts for the answer file."""
+        return {}
+
     def unload(self) -> None:
         """Free GPU memory after a local model's turn (where the server supports it)."""
+
+    def _context_setting(self):
+        """(fixed size or None for auto, user cap or None)."""
+        c = self.spec.get("context", "auto")
+        fixed = None if str(c).lower() == "auto" else int(c)
+        return fixed, (int(self.spec["max_context"]) if self.spec.get("max_context") else None)
 
 
 class AnthropicProvider(Provider):
@@ -356,12 +388,41 @@ class OllamaProvider(Provider):
     def __init__(self, spec, defaults):
         super().__init__(spec, defaults)
         self.base = spec.get("base_url", "http://localhost:11434").rstrip("/")
+        self.num_ctx: int | None = None        # chosen per test by ensure_context
+        self._model_max: int | None = None
+
+    def model_max_context(self) -> int | None:
+        if self._model_max is None:
+            try:
+                info = request_json("POST", f"{self.base}/api/show", {"model": self.model}, timeout=60)
+                vals = [v for k, v in (info.get("model_info") or {}).items() if k.endswith(".context_length")]
+                self._model_max = int(vals[0]) if vals else 0
+            except (ProviderError, ValueError):
+                self._model_max = 0
+        return self._model_max or None
+
+    def ensure_context(self, need, cfg):
+        from context_window import choose
+        if "num_ctx" in (self.spec.get("options") or {}):      # set by hand: leave it alone
+            fixed = int(self.spec["options"]["num_ctx"])
+            return {"context_window": fixed, **({"context_warning": f"test needs ~{need} tokens, num_ctx is {fixed}"}
+                                                if need > fixed else {})}
+        fixed, cap = self._context_setting()
+        cap = cap or (cfg.get("auto_context") or {}).get("max_context")
+        if fixed:
+            self.num_ctx = fixed
+            return {"context_window": fixed}
+        size, warning = choose(need, self.model_max_context(), cap)
+        self.num_ctx = size
+        return {"context_window": size, **({"context_warning": warning} if warning else {})}
 
     def chat(self, messages, system, *, max_tokens=None, timeout_s=600, abort_check=None, json_schema=None):
         msgs = ([{"role": "system", "content": system}] if system else []) + messages
         options = {"num_predict": max_tokens or self.max_tokens}
         if self.temperature is not None:
             options["temperature"] = self.temperature
+        if self.num_ctx:
+            options["num_ctx"] = self.num_ctx
         options.update(self.spec.get("options", {}))
         body = {"model": self.model, "messages": msgs, "stream": True, "options": options,
                 "keep_alive": self.spec.get("keep_alive", "10m")}
@@ -408,6 +469,157 @@ class OllamaProvider(Provider):
             pass
 
 
+class LMStudioProvider(OpenAICompatibleProvider):
+    """LM Studio. Answers through its OpenAI-compatible endpoint; loads the model with the right
+    context length through LM Studio's REST API (LM Studio 0.4 or newer)."""
+
+    default_key_env = "LM_API_TOKEN"
+
+    def __init__(self, spec, defaults):
+        spec = dict(spec)
+        root = spec.get("base_url", "http://localhost:1234").rstrip("/")
+        root = root[:-3] if root.endswith("/v1") else root
+        spec["base_url"] = root + "/v1"
+        super().__init__(spec, defaults)
+        self.root = root
+        self.instance: str | None = None
+        self.loaded_ctx = 0
+        self.rest_ok = True
+
+    def _headers(self):
+        key = self.api_key(self.default_key_env)
+        return {"Authorization": f"Bearer {key}"} if key else {}
+
+    def _info(self) -> dict | None:
+        data = request_json("GET", f"{self.root}/api/v1/models", headers=self._headers(), timeout=30)
+        for m in data.get("models", []):
+            ids = {m.get("key")} | set(m.get("variants") or []) | {i.get("id") for i in m.get("loaded_instances") or []}
+            if self.model in ids:
+                return m
+        raise ProviderError(f"LM Studio has no model '{self.model}'. Downloaded models: "
+                            + ", ".join(m.get("key", "?") for m in data.get("models", [])))
+
+    def ensure_context(self, need, cfg):
+        from context_window import choose
+        if not self.rest_ok:
+            return {}
+        try:
+            info = self._info()
+        except ProviderError as e:
+            if "HTTP 404" in str(e):  # LM Studio older than 0.4: no REST API, use the model as loaded
+                self.rest_ok = False
+                return {"context_warning": "LM Studio is too old to set the context window (update to 0.4+); "
+                                           "using the window it was loaded with"}
+            raise
+        fixed, cap = self._context_setting()
+        cap = cap or (cfg.get("auto_context") or {}).get("max_context")
+        size, warning = (fixed, "") if fixed else choose(need, info.get("max_context_length"), cap)
+        facts = {"context_window": size, **({"context_warning": warning} if warning else {})}
+        loaded = [(i.get("id"), (i.get("config") or {}).get("context_length") or 0) for i in info.get("loaded_instances") or []]
+        big_enough = [i for i in loaded if i[1] >= size]
+        if big_enough:  # already loaded with room to spare: no reload
+            self.instance, self.loaded_ctx = big_enough[0]
+            facts["context_window"] = self.loaded_ctx
+            return facts
+        for inst, _ in loaded:  # too small: unload, then load bigger
+            request_json("POST", f"{self.root}/api/v1/models/unload", {"instance_id": inst}, self._headers(), timeout=120)
+        res = request_json("POST", f"{self.root}/api/v1/models/load",
+                           {"model": info.get("key", self.model), "context_length": size, "echo_load_config": True},
+                           self._headers(), timeout=900)
+        self.instance = res.get("instance_id") or self.model
+        self.loaded_ctx = (res.get("load_config") or {}).get("context_length") or size
+        facts["context_window"] = self.loaded_ctx
+        facts["model_load_seconds"] = res.get("load_time_seconds")
+        return facts
+
+    def chat(self, messages, system, **kw):
+        saved = self.model
+        self.model = self.instance or self.model
+        try:
+            return super().chat(messages, system, **kw)
+        finally:
+            self.model = saved
+
+    def unload(self):
+        if self.instance and self.rest_ok:
+            try:
+                request_json("POST", f"{self.root}/api/v1/models/unload", {"instance_id": self.instance},
+                             self._headers(), timeout=120)
+            except ProviderError:
+                pass
+        self.instance, self.loaded_ctx = None, 0
+
+
+class ClaudeCodeProvider(Provider):
+    """Claude through the Claude Code CLI (`claude -p`), signed in with a Claude subscription.
+
+    No API key is used: any ANTHROPIC_API_KEY is hidden from the CLI so it runs on the
+    subscription, within the plan's usage limits. Built-in tools are switched off and the
+    competition's system prompt replaces Claude Code's own, so Claude answers like any contestant.
+    """
+
+    def __init__(self, spec, defaults):
+        super().__init__(spec, defaults)
+        self.cmd = shutil.which(spec.get("command", "claude"))
+        if not self.cmd:
+            raise ProviderError("the Claude Code CLI ('claude') is not installed or not on PATH. Install it, "
+                                "run `claude` once and sign in with your Claude account")
+        self.effort = spec.get("effort")
+
+    @staticmethod
+    def _flatten(messages: list[dict]) -> str:
+        if len(messages) == 1:
+            return messages[0]["content"]
+        parts = ["The conversation so far is below. Write only your next message.\n"]
+        for m in messages:
+            parts.append(f"<{m['role']}>\n{m['content']}\n</{m['role']}>")
+        return "\n\n".join(parts)
+
+    def chat(self, messages, system, *, max_tokens=None, timeout_s=600, abort_check=None, json_schema=None):
+        args = [self.cmd, "-p", "--output-format", "json", "--model", self.model, "--tools", "",
+                "--strict-mcp-config", "--no-session-persistence"]
+        if system:
+            args += ["--system-prompt", system]
+        if self.effort:
+            args += ["--effort", str(self.effort)]
+        if json_schema:
+            args += ["--json-schema", json.dumps(json_schema)]
+        env = dict(os.environ)
+        if self.spec.get("use_subscription", True):
+            for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+                env.pop(k, None)
+        t0 = time.monotonic()
+        with tempfile.TemporaryDirectory(prefix="aitester-cc-") as cwd:  # empty folder: no project files to read
+            try:
+                proc = subprocess.run(args, input=self._flatten(messages), capture_output=True, text=True,
+                                      encoding="utf-8", timeout=timeout_s, cwd=cwd, env=env)
+            except subprocess.TimeoutExpired as e:
+                raise GenerationTimeout(f"no complete answer after {timeout_s:.0f}s") from e
+        secs = time.monotonic() - t0
+        data = None
+        for line in reversed(proc.stdout.strip().splitlines()):
+            try:
+                data = json.loads(line)
+                break
+            except json.JSONDecodeError:
+                continue
+        if not isinstance(data, dict):
+            raise ProviderError(f"claude exited {proc.returncode}: {(proc.stderr or proc.stdout)[-600:]}")
+        if data.get("is_error"):
+            raise ProviderError(f"Claude Code: {str(data.get('result') or data.get('subtype'))[:600]}")
+        text = data.get("result") or ""
+        if json_schema and data.get("structured_output") is not None:
+            text = json.dumps(data["structured_output"])
+        usage = data.get("usage") or {}
+        out_tok = usage.get("output_tokens")
+        api_secs = (data.get("duration_api_ms") or data.get("duration_ms") or secs * 1000) / 1000
+        stop = data.get("stop_reason") or data.get("subtype") or ""
+        return ChatResult(text=text, seconds=secs, input_tokens=usage.get("input_tokens"), output_tokens=out_tok,
+                          tokens_per_s=(out_tok / api_secs) if out_tok and api_secs > 0.05 else None,
+                          finish_reason=str(stop), refused=stop == "refusal",
+                          extra={"via": "claude-code-subscription"})
+
+
 class MockProvider(Provider):
     """Answers with the test's reference answer (perfect contestant) or a fixed text. No network."""
 
@@ -448,7 +660,8 @@ PROVIDERS = {
     "anthropic": AnthropicProvider,
     "openai": OpenAIProvider,
     "openai_compatible": OpenAICompatibleProvider,
-    "lmstudio": OpenAICompatibleProvider,
+    "lmstudio": LMStudioProvider,
+    "claude_code": ClaudeCodeProvider,
     "llamacpp": OpenAICompatibleProvider,
     "gemini": GeminiProvider,
     "ollama": OllamaProvider,

@@ -16,6 +16,7 @@ from common import (FINAL_STATUSES, OUT_RUN, RETRY_STATUSES, SHARED, list_tests,
 from gpu_guard import GpuGuard
 from providers import ChatResult, GenerationTimeout, MockProvider, ProviderError, ThermalAbort, make_provider
 from stage_01_contestants import ready_contestants, select
+import context_window
 import toolsim
 
 LOG_DIR = OUT_RUN / "_logs"
@@ -42,10 +43,20 @@ def needs_run(path, args) -> bool:
     return status not in FINAL_STATUSES
 
 
+def max_tokens_for(spec, test, cfg) -> int:
+    d = cfg.get("contestant_defaults", {})
+    return max(int(spec.get("max_tokens", d.get("max_tokens", 16000))), int(test.meta.get("max_tokens", 0)))
+
+
+def context_need(spec, test, system, cfg) -> int:
+    return context_window.needed(test.prompt, system, max_tokens_for(spec, test, cfg), cfg, bool(test.meta.get("tools")))
+
+
 def ask(provider, spec, test, system, cfg, abort_check, local) -> tuple[ChatResult, str, list]:
     """One full attempt at a test: a single answer, or a tool-use conversation."""
     d = cfg.get("contestant_defaults", {})
-    max_tokens = max(int(spec.get("max_tokens", d.get("max_tokens", 16000))), int(test.meta.get("max_tokens", 0)))
+    max_tokens = max_tokens_for(spec, test, cfg)
+    facts = provider.ensure_context(context_need(spec, test, system, cfg), cfg) if local else {}
     timeout = float(test.meta.get("timeout_seconds", d.get("timeout_seconds", 600)))
     if local:
         timeout *= float(d.get("local_timeout_multiplier", 3))
@@ -57,6 +68,7 @@ def ask(provider, spec, test, system, cfg, abort_check, local) -> tuple[ChatResu
     if not tools:
         r = provider.chat([{"role": "user", "content": test.prompt}], system, max_tokens=max_tokens,
                           timeout_s=timeout, abort_check=abort_check)
+        r.extra.update(facts)
         return r, r.text, []
     # Tool-use conversation: the model calls simulated tools until it gives a FINAL ANSWER.
     messages = [{"role": "user", "content": test.prompt + "\n\n" + toolsim.protocol_text(tools)}]
@@ -81,6 +93,7 @@ def ask(provider, spec, test, system, cfg, abort_check, local) -> tuple[ChatResu
     gen = total.seconds - (total.ttft_s or 0)
     total.tokens_per_s = total.output_tokens / gen if total.output_tokens and gen > 0.05 else None
     total.text = "\n".join(transcript)
+    total.extra.update(facts)
     return total, total.text, calls
 
 
@@ -173,8 +186,19 @@ def run(args, cfg) -> bool:
         providers = {c["slug"]: make_provider(c, defaults) for c in cloud}
         workers = int(args.cloud_workers or defaults.get("cloud_workers", 4))
         say(f"Cloud models: {len(jobs_cloud)} answers, {workers} at a time")
+        # A subscription (claude_code) has usage limits: by default 2 of its answers at once, across its models.
+        limits: dict = {}
+        for c in cloud:
+            key = c["provider"] if c["provider"] == "claude_code" else c["slug"]
+            n = int(c.get("max_parallel", 2 if c["provider"] == "claude_code" else workers))
+            limits.setdefault(key, threading.Semaphore(n))
+
+        def limited(c, t):
+            with limits[c["provider"] if c["provider"] == "claude_code" else c["slug"]]:
+                return run_one(c, providers[c["slug"]], t, system, cfg, None, args)
+
         with ThreadPoolExecutor(max_workers=workers) as pool:
-            futs = [pool.submit(run_one, c, providers[c["slug"]], t, system, cfg, None, args) for c, t in jobs_cloud]
+            futs = [pool.submit(limited, c, t) for c, t in jobs_cloud]
             for f in as_completed(futs):
                 f.result()
 
@@ -191,6 +215,8 @@ def run(args, cfg) -> bool:
                 todo = jobs_local[c["slug"]]
                 if not todo:
                     continue
+                # Smallest context first, so a model is reloaded with a bigger window only a few times.
+                todo.sort(key=lambda t: context_need(c, t, system, cfg))
                 say(f"Local model {c['name']}: {len(todo)} tests")
                 provider = make_provider(c, defaults)
                 for i, t in enumerate(todo):
