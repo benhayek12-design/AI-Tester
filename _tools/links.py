@@ -81,6 +81,12 @@ def looks_like_path(s):
     return "/" in s or bool(re.search(r"\.\w{1,5}$", s))
 
 
+def raw_answer(parts) -> bool:
+    """AI-Tester: a model's raw answer (stages/02_run/<sub-stage>/output/...) is its text, not part of this workspace's map,
+    so links inside it are not checked. Generated files elsewhere (scores, queue, leaderboard) still are."""
+    return len(parts) > 3 and parts[0] == "stages" and parts[1] == "02_run" and "output" in parts[:-1]
+
+
 def main():
     args, skip, graph_out = sys.argv[1:], set(SKIP), None
     while "--skip" in args:
@@ -94,7 +100,8 @@ def main():
     root = Path(args[0]).resolve() if args else Path(__file__).resolve().parent.parent
 
     files = sorted(f for f in root.rglob("*.md")
-                   if not any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1]))
+                   if not any(p.startswith(".") or p in skip for p in f.relative_to(root).parts[:-1])
+                   and not raw_answer(f.relative_to(root).parts))
     broken, nodes, edges, checked = [], [], [], 0
 
     def link(f, rel, target):

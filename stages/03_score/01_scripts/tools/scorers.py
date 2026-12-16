@@ -451,6 +451,91 @@ def text_rules(test, meta, text, p):
     return passed / len(checks), f"{passed}/{len(checks)} rules met" + (f"; missed: {', '.join(failed)}" if failed else "")
 
 
+
+# ---------------------------------------------------------------- ICM workspace design
+
+FILE_MARK = re.compile(r"^=== FILE: (.+?) ===[ \t]*$", re.M)
+STAGE_DIR = re.compile(r"^stages/(\d\d)_([a-z0-9]+(?:-[a-z0-9]+)*)/CONTEXT\.md$")
+PERSON = re.compile(r"\b(person|human|host|editor|producer|owner|reviewer|approv\w*|signs? off)\b", re.I)
+
+
+def parse_workspace(text: str) -> dict[str, str]:
+    """Files written as `=== FILE: path ===` blocks. Stray ``` fence lines around a file's content are ignored."""
+    marks = list(FILE_MARK.finditer(text or ""))
+    files = {}
+    for i, m in enumerate(marks):
+        body = text[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(text)].strip("\n")
+        lines = body.split("\n")
+        while lines and re.fullmatch(r"\s*(```\w*|FINAL ANSWER:.*)\s*", lines[-1]):
+            lines.pop()
+        if lines and re.fullmatch(r"\s*```\w*\s*", lines[0]):
+            lines.pop(0)
+        files[m.group(1).strip().lstrip("./").replace("\\", "/")] = "\n".join(lines).strip() + "\n"
+    return files
+
+
+def _section(md: str, name: str) -> str | None:
+    m = re.search(rf"^## {name}\b.*?$(.*?)(?=^## |\Z)", md, re.M | re.S)
+    return m.group(1).strip() if m else None
+
+
+def icm_workspace(test, meta, text, p):
+    """Checks a designed ICM workspace against the method's invariants. Score = share of checks passed."""
+    files = parse_workspace(text)
+    checks = []
+
+    def check(ok, label):
+        checks.append((bool(ok), label))
+
+    min_stages = int(p.get("min_stages", 3))
+    check(len(files) >= 5, f"at least 5 files written in the `=== FILE: path ===` format (found {len(files)})")
+    agents = files.get("AGENTS.md", "")
+    check(agents and len(agents.strip().splitlines()) <= 60, "AGENTS.md exists and is at most 60 lines")
+    claude = [l for l in files.get("CLAUDE.md", "").splitlines() if l.strip()]
+    check(claude == ["@AGENTS.md"], "CLAUDE.md is the one-line pointer `@AGENTS.md`")
+    check("CONTEXT.md" in files, "a root CONTEXT.md maps the pipeline")
+    stages = sorted((m.group(1), m.group(0).rsplit("/", 1)[0].split("/", 1)[1])
+                    for m in (STAGE_DIR.match(f) for f in files) if m)
+    nums = [int(n) for n, _ in stages]
+    check(len(stages) >= min_stages and nums == list(range(1, len(stages) + 1)),
+          f"{min_stages}+ stage folders stages/NN_kebab-name, numbered 01, 02, ... with no gaps (found {[d for _, d in stages]})")
+    check(any(f.startswith("_shared/") for f in files), "a _shared/ reference file (the factory)")
+    check(any(f.startswith("_templates/") for f in files), "a _templates/ file to copy from")
+    check(stages and all(d in agents for _, d in stages), "AGENTS.md names every stage folder")
+    shaped, chained, resolves, checked, person, script_check = True, True, True, True, False, False
+    for i, (_, d) in enumerate(stages):
+        md = files[f"stages/{d}/CONTEXT.md"]
+        secs = {n: _section(md, n) for n in ("Inputs", "Process", "Outputs", "Check")}
+        if not all(secs.values()):
+            shaped = False
+            continue
+        paths = re.findall(r"`([^`\s]+)`", secs["Inputs"])
+        for path in paths:
+            if "_shared/" in path or "_templates/" in path:
+                target = path.split("../")[-1] if path.startswith("..") else path
+                if target not in files:
+                    resolves = False
+            m = re.match(r"\.\./(\d\d_[a-z0-9-]+)/output/", path)
+            if m and m.group(1) >= d:
+                chained = False  # reads its own or a later stage's output
+        if i > 0 and not any(path.startswith(f"../{stages[i - 1][1]}/output") for path in paths):
+            chained = False
+        person = person or bool(PERSON.search(secs["Check"]))
+        script_check = script_check or "check.md" in secs["Check"]
+        checked = checked and len(secs["Check"]) > 10
+    check(stages and shaped, "every stage CONTEXT.md has ## Inputs, ## Process, ## Outputs and ## Check")
+    check(stages and chained, "every stage after the first reads the previous stage's output/ (and none reads a later one)")
+    check(stages and resolves, "every _shared/ or _templates/ path in an Inputs list is a file that was written")
+    check(stages and checked, "every Check section says concretely who or what checks")
+    check(person, "at least one Check is done by a person")
+    check(script_check, "at least one Check writes check.md (pass / fail: why)")
+    for phrase in p.get("must_mention", []):
+        check(phrase.lower() in (text or "").lower(), f"the design covers '{phrase}'")
+    passed = sum(ok for ok, _ in checks)
+    missed = [label for ok, label in checks if not ok]
+    return passed / len(checks), f"{passed}/{len(checks)} ICM checks passed" + (f"; missed: {' | '.join(missed)}" if missed else "")
+
+
 SCORERS = {
     "exact_answer": exact_answer,
     "contains_all": contains_all,
@@ -463,4 +548,5 @@ SCORERS = {
     "tool_use": tool_use,
     "word_count": word_count,
     "text_rules": text_rules,
+    "icm_workspace": icm_workspace,
 }

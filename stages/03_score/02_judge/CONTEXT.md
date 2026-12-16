@@ -8,6 +8,7 @@ One job: for every answer 03.1 marked `needs_judge`, have the judge model score 
 - Reference (every run): `references/judge-prompt.md`
 - Reference (every run): `references/rubrics/writing.md`
 - Reference (every run): `references/rubrics/summarization.md`
+- Reference (every run): `references/rubrics/workflow-design.md`
 - Reference (every run): `../../../tests/` (each judged test's prompt and `## Judge notes`)
 - Reference (every run): `../../../_shared/competition.yaml` (`judge:`)
 

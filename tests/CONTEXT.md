@@ -51,6 +51,7 @@ Script methods are in [scorers.py](../stages/03_score/01_scripts/tools/scorers.p
 | `tool_use` | `required_tools`, `answer`, `tolerance` | 0.2 format + 0.3 tools used + 0.5 answer |
 | `word_count` | `min`, `max` | 1 inside the range, falling to 0 at 50% outside |
 | `text_rules` | `must_include`, `must_not_include`, `bullet_count`, `last_line_regex` | share of rules met |
+| `icm_workspace` | `min_stages`, `must_mention` | share of ICM checks passed by a workspace written as `=== FILE: path ===` blocks: map, pointer, numbered stages, four-section contracts, chained outputs, resolving paths, checks |
 | `judge` | `rubric` (path from the workspace root; default `stages/03_score/02_judge/references/rubrics/<category>.md`) | mean of the judge's 0-10 criterion scores |
 
 ## Rules

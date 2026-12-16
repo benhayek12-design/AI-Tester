@@ -19,6 +19,7 @@ so the two suites' scores never mix.
 | hallucination-hard | a memo that names the asked-for region but never its figure; a figure retracted later in the text; an invented paper |
 | tool-use-hard | six lookups, a filter (contractors excluded) and a currency conversion before the sum |
 | data-extraction-hard | a thread where date, time, room and one attendee all change: only the final state counts |
+| workflow-design | turn a person's messy description of their weekly work into an ICM workspace; a script checks the ICM rules, the judge rates the design ([rubric](../stages/03_score/02_judge/references/rubrics/workflow-design.md)) |
 
 The long-context test reuses suite 1's builder, [generators.py](../tests/long-context/generators.py).
 Writing, summarization and math are not repeated by hand: the benchmarks below cover maths and reasoning.
