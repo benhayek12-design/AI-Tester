@@ -15,7 +15,9 @@ from pathlib import Path
 try:
     import yaml
 except ImportError:  # pragma: no cover
-    sys.exit("PyYAML is missing. Run: pip install -r requirements.txt")
+    sys.exit(f"PyYAML is missing for this Python ({sys.executable}).\n"
+             f"Install AI-Tester's packages into it once, from the AI-Tester folder:\n\n"
+             f'    "{sys.executable}" -m pip install -r requirements.txt\n')
 
 try:
     sys.stdout.reconfigure(encoding="utf-8")

@@ -29,11 +29,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-import yaml  # noqa: E402
-
 from common import (OUT_JUDGE, OUT_LEADERBOARD, ROOT, SAFETY_FILE, SHARED, STAGES, all_specs, answer_files,  # noqa: E402
                     find_answer, list_tests, load_config, load_dotenv, read_frontmatter, read_response, slugify,
                     write_frontmatter)
+
+import yaml  # noqa: E402  (after common, which explains how to install it if it is missing)
 
 TOKEN = secrets.token_urlsafe(24)
 PAGE = HERE / "control_panel.html"
