@@ -11,7 +11,8 @@ live here. Run everything from the workspace root with Python 3.10+ (`pip instal
 | `context_window.py` | sizes a local model's context window for a test (used by providers, so by stages 01 and 02.2) |
 | `control_panel.py` + `.html` | the local web page (127.0.0.1 only) that runs everything below with buttons |
 | `selftest.py` | the whole pipeline with mock models and a fake overheating GPU, in a temp copy; also checks the test index and links |
-| `test_index.py` | rebuilds `tests/_index.md` from the tests' frontmatter |
+| `test_index.py` | rebuilds each suite's `_index.md` (`tests/`, `tests-2/`) from the tests' frontmatter |
+| `fetch_benchmarks.py` | fetches a fixed sample of MATH-500, MMLU-Pro, BIG-Bench Hard and HumanEval into `tests-2/bench-*` (git-ignored) |
 | `archive_run.py` | moves every output into `_archive/<date>-<name>/` with a summary record, and rebuilds `_archive/_index.md` |
 | `index.py`, `links.py` | from icm-architect (MIT): build an `_index.md` from records; check every link and contract input resolves |
 

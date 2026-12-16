@@ -15,13 +15,14 @@ from __future__ import annotations
 
 import argparse
 import importlib
+import os
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from common import load_config, load_dotenv  # noqa: E402  (also puts every stage's tools/ on the path)
+from common import current_suite, load_config, load_dotenv  # noqa: E402  (also puts every stage's tools/ on the path)
 
 # (key, title, module in that stage's tools/ folder). The order is the pipeline's order.
 STAGES = [
@@ -62,7 +63,10 @@ def main(argv=None) -> int:
     ap.add_argument("--cloud-workers", type=int, help="cloud answers in parallel (default from competition.yaml)")
     ap.add_argument("--dry-run", action="store_true", help="show what stage 02 would ask, ask nothing")
     ap.add_argument("--keep-going", action="store_true", help="carry on to the next stage even if a check fails")
+    ap.add_argument("--suite", choices=["1", "2"], help="test suite for this run (default: `suite:` in competition.yaml, else 1)")
     args = ap.parse_args(argv)
+    if args.suite:
+        os.environ["AITESTER_SUITE"] = args.suite
 
     load_dotenv()
     cfg = load_config()
@@ -72,6 +76,7 @@ def main(argv=None) -> int:
         ap.error(f"unknown stage '{e}'. Stages: contestants, run, score, review, leaderboard; "
                  f"sub-stages: {', '.join(k for k in KEYS if '.' in k)}")
     t0 = time.monotonic()
+    print(f"Test suite {current_suite()}", flush=True)
     todo = [s for s in STAGES if s[0] in wanted]
     for i, (key, title, module_name) in enumerate(todo):
         print(f"\n=== {title} ===", flush=True)

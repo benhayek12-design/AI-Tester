@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from common import OUT_LEADERBOARD, ROOT, STAGES, slugify  # noqa: E402
+from common import OUT_LEADERBOARD, ROOT, STAGES, current_suite, slugify  # noqa: E402
 
 ARCHIVE = ROOT / "_archive"
 
@@ -55,7 +55,7 @@ def main():
     record.write_text(
         "---\n"
         f"title: {json.dumps(sys.argv[1] if len(sys.argv) > 1 else 'round')}\n"
-        f"description: {json.dumps(f'{when:%Y-%m-%d %H:%M}, {n_models} contestants, {winner}')}\n"
+        f"description: {json.dumps(f'{when:%Y-%m-%d %H:%M}, suite {current_suite()}, {n_models} contestants, {winner}')}\n"
         "status: archived\n"
         "---\n"
         f"# {dest.name} - one archived round\n\n"

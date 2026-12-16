@@ -8,3 +8,5 @@ _garbage/
 # Run results are new every round (ICM product): kept on this machine, never pushed. The empty folders stay.
 stages/**/output/*
 !stages/**/output/.gitkeep
+# Benchmark samples: fetched per PC by _tools/fetch_benchmarks.py; their licences and answer keys stay out of git.
+tests-2/bench-*/

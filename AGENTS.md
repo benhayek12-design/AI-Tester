@@ -15,6 +15,7 @@ spot-checks a sample; a leaderboard and a visual report rank the models.
 | 04 A person spot-checks the judge's scores | [stages/04_review/](stages/04_review/CONTEXT.md) |
 | 05 Rank the contestants, build the report | [stages/05_leaderboard/](stages/05_leaderboard/CONTEXT.md) |
 | Add or edit a test | [tests/](tests/CONTEXT.md); every test is listed in [tests/_index.md](tests/_index.md) |
+| Harder tests (suite 2) and real benchmark samples | [tests-2/](tests-2/CONTEXT.md); pick the suite per round with `suite:` in `_shared/competition.yaml` |
 | Add or edit a contestant | `_shared/models.yaml` |
 | Change answer limits, the judge, the review sample or category weights | `_shared/competition.yaml` |
 | The fair-play rules | [_shared/rules.md](_shared/rules.md) |

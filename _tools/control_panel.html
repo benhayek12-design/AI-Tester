@@ -226,6 +226,7 @@
     <div class="runbox">
       <div><h1>Run the competition</h1><div class="facts" id="facts">…</div></div>
       <div class="row">
+        <select id="suite" title="Test suite for this round"></select>
         <select id="scope"><option value="">All models</option><option value="cloud">Cloud only</option><option value="local">Local only</option></select>
         <button class="b main big" id="runAll">Run</button>
       </div>
@@ -371,7 +372,8 @@ async function refresh() {
   OV = await api("/api/overview").catch(() => null); if (!OV) return;
   const on = OV.contestants.filter(c => c.enabled), loc = on.filter(c => c.local).length;
   const judge = {claude_code: "Claude (subscription)", anthropic: "Claude (API)"}[OV.judge.provider] || OV.judge.provider;
-  $("#facts").textContent = `${on.length} model${on.length === 1 ? "" : "s"} on (${on.length - loc} cloud, ${loc} local) · ${OV.n_tests} tests · judge: ${judge}`;
+  $("#facts").textContent = `${on.length} model${on.length === 1 ? "" : "s"} on (${on.length - loc} cloud, ${loc} local) · suite ${OV.suite}: ${OV.n_tests} tests · judge: ${judge}`;
+  $("#suite").innerHTML = Object.entries(OV.suites).map(([k, n]) => `<option value="${k}" ${k === OV.suite ? "selected" : ""}>Suite ${k}${k === "2" ? " (hard)" : ""} · ${n} tests</option>`).join("");
   $("#reportHint").innerHTML = OV.has_leaderboard ? `<div class="card row" style="margin-top:16px"><div class="grow"><b>Report ready</b>
     <div class="muted small">Charts and headline numbers from the latest results.</div></div><button class="b main" onclick="openReport()">Open report</button></div>` : "";
   $("#emptyHint").innerHTML = on.length ? "" : `<div class="card empty" style="margin-top:16px">No models are switched on yet. <a onclick="tab('models')">Choose models</a> to get started.</div>`;
@@ -566,6 +568,11 @@ $("#modal").onclick = e => { if (e.target.id === "modal") $("#modal").classList.
 document.addEventListener("keydown", e => { if (e.key === "Escape") $("#modal").classList.remove("on"); });
 
 /* ---------- settings ---------- */
+$("#suite").onchange = async e => {
+  const s = e.target.value, had = OV && OV.stages.some(x => x.files > 0);
+  if (had && !confirm(`Switch to suite ${s}? This round already has results. Archive it first (Settings, Archive this round), or suite ${s}'s scores will sit next to the old ones until you do.`)) { e.target.value = OV.suite; return; }
+  await act(() => api("/api/suite", {suite: s}), `Suite ${s} selected`); refresh();
+};
 $$("input[name=judge]").forEach(r => r.onchange = async () => { await act(() => api("/api/judge", {provider: r.value}), "Judge updated"); refresh(); });
 async function loadCfg() { const r = await act(() => api("/api/config?name=" + $("#cfgName").value)); if (r) $("#cfgText").value = r.text; $("#cfgMsg").textContent = ""; }
 $("#cfgName").onchange = loadCfg;

@@ -30,7 +30,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 from common import (OUT_CONTESTANTS, OUT_JUDGE, OUT_LEADERBOARD, OUT_RUN_CLOUD, OUT_RUN_LOCAL, ROOT,  # noqa: E402
-                    SAFETY_FILE, SHARED, STAGES, all_specs, answer_files, final_score_file, find_answer, list_tests,
+                    SAFETY_FILE, SHARED, STAGES, SUITES, all_specs, current_suite, answer_files, final_score_file, find_answer, list_tests,
                     load_config, load_dotenv, read_frontmatter, read_response, slugify, write_frontmatter)
 
 import yaml  # noqa: E402  (after common, which explains how to install it if it is missing)
@@ -204,7 +204,8 @@ def overview() -> dict:
     cfg = load_config()
     return {"stages": stage_status(), "contestants": contestants(), "categories": cats, "n_tests": len(tests),
             "judge": cfg.get("judge", {}), "job": JOB.state(10 ** 9), "scripts": SCRIPTS,
-            "has_leaderboard": (OUT_LEADERBOARD / "leaderboard.md").exists()}
+            "has_leaderboard": (OUT_LEADERBOARD / "leaderboard.md").exists(),
+            "suite": current_suite(), "suites": {k: len(list_tests(suite=k)) for k, d in SUITES.items() if d.is_dir()}}
 
 
 def _probe(url: str, timeout=2.0):
@@ -411,6 +412,20 @@ def add_model(provider: str, model: str, name: str) -> None:
     save_config("models", text + block)
 
 
+def set_suite(suite: str) -> None:
+    """The round's test suite, as `suite:` in competition.yaml (comments kept)."""
+    if suite not in SUITES or not SUITES[suite].is_dir():
+        raise ValueError("unknown test suite")
+    path = CONFIG_FILES["competition"]
+    text = path.read_text(encoding="utf-8")
+    if re.search(r"(?m)^suite:", text):
+        text = re.sub(r"(?m)^suite:[^\n#]*", f"suite: {suite}           ", text, count=1)
+    else:
+        text = text.rstrip("\n") + ("\n\n# The round's test suite: 1 (tests/) or 2 (tests-2/: harder, plus benchmark samples).\n"
+                                    f"# Archive the round before switching, so the suites' scores never mix.\nsuite: {suite}\n")
+    save_config("competition", text)
+
+
 def set_judge_provider(provider: str) -> None:
     """Switch the judge between the API (anthropic) and the subscription (claude_code); comments kept."""
     if provider not in ("anthropic", "claude_code"):
@@ -582,6 +597,8 @@ class Handler(BaseHTTPRequestHandler):
                 set_enabled(body["slug"], bool(body["enabled"]))
             elif path == "/api/models/add":
                 add_model(body["provider"], body["model"], body.get("name", ""))
+            elif path == "/api/suite":
+                set_suite(str(body.get("suite", "")))
             elif path == "/api/judge":
                 set_judge_provider(body["provider"])
             elif path == "/api/env":

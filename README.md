@@ -34,3 +34,7 @@ Everything the panel does, the command line can do too: it runs the same scripts
 The workspace follows ICM (Interpretable Context Methodology): numbered folders set the order, a folder that needs
 instructions has a `CONTEXT.md`, and every result is a plain file you can open. The map is [AGENTS.md](AGENTS.md);
 every test is listed in [tests/_index.md](tests/_index.md), and the fair-play rules are in [_shared/rules.md](_shared/rules.md).
+
+**Suite 2** is harder: tougher versions of the categories plus real samples of MATH-500, MMLU-Pro, BIG-Bench Hard and
+HumanEval ([tests-2/](tests-2/CONTEXT.md)). Pick the suite on the Home tab; fetch the benchmark samples once with
+`python _tools/fetch_benchmarks.py`.

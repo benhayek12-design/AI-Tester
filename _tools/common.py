@@ -27,7 +27,8 @@ except Exception:
 # The workspace root is the folder that holds _tools/. AITESTER_ROOT overrides it (used by selftest).
 ROOT = Path(os.environ.get("AITESTER_ROOT") or Path(__file__).resolve().parent.parent)
 SHARED = ROOT / "_shared"
-TESTS = ROOT / "tests"
+TESTS = ROOT / "tests"                                       # suite 1
+SUITES = {"1": TESTS, "2": ROOT / "tests-2"}                 # suite 2: harder, plus benchmark samples
 STAGES = ROOT / "stages"
 OUT_CONTESTANTS = STAGES / "01_contestants" / "output"
 RUN_DIR = STAGES / "02_run"                                  # a router: its work happens in two sub-stages
@@ -81,6 +82,21 @@ def load_dotenv(path: Path | None = None) -> None:
         value = value.strip().strip('"').strip("'")
         if key and key not in os.environ:
             os.environ[key] = value
+
+
+def current_suite() -> str:
+    """The round's test suite: AITESTER_SUITE (run_all --suite) wins, else `suite:` in competition.yaml, else 1."""
+    s = os.environ.get("AITESTER_SUITE")
+    if not s:
+        try:
+            s = str(load_yaml(SHARED / "competition.yaml").get("suite", 1))
+        except Exception:  # noqa: BLE001
+            s = "1"
+    return s if s in SUITES else "1"
+
+
+def tests_dir(suite: str | None = None) -> Path:
+    return SUITES[suite or current_suite()]
 
 
 def slugify(text: str) -> str:
@@ -213,6 +229,8 @@ def _generators(category_folder: Path) -> dict:
     """A category whose prompts are built at run time keeps its builder beside its tests: generators.py."""
     import importlib.util
     path = category_folder / "generators.py"
+    if not path.exists():  # one home: suite 1's long-context builder serves every suite's long-context tests
+        path = TESTS / "long-context" / "generators.py"
     spec = importlib.util.spec_from_file_location(f"generators_{category_folder.name.replace('-', '_')}", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
@@ -226,9 +244,9 @@ def strip_fence_wrapper(text: str) -> str:
     return m.group(1) if m else text
 
 
-def list_tests(categories: list[str] | None = None, only: list[str] | None = None) -> list[Test]:
+def list_tests(categories: list[str] | None = None, only: list[str] | None = None, suite: str | None = None) -> list[Test]:
     tests = []
-    for test_md in sorted(TESTS.glob("*/*/test.md")):
+    for test_md in sorted(tests_dir(suite).glob("*/*/test.md")):
         cat = test_md.parent.parent.name
         tid = f"{cat}/{test_md.parent.name}"
         if categories and cat not in categories:

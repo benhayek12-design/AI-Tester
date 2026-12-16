@@ -8,7 +8,7 @@ import csv
 import statistics
 from datetime import datetime
 
-from common import OUT_LEADERBOARD, OUT_SCRIPTS, answer_files, final_score_file, list_tests, read_frontmatter, write_check
+from common import OUT_LEADERBOARD, current_suite, OUT_SCRIPTS, answer_files, final_score_file, list_tests, read_frontmatter, write_check
 
 
 def final_score(meta: dict):
@@ -82,7 +82,7 @@ def run(args, cfg) -> bool:
     tests, cats, weights, models, rows = g["tests"], g["cats"], g["weights"], g["models"], g["rows"]
     short = {c: c.replace("-", " ").title() for c in cats}
     md = ["# Leaderboard", "",
-          f"Generated {datetime.now():%Y-%m-%d %H:%M} by `python _tools/run_all.py --stage leaderboard`. Do not edit by hand.",
+          f"Test suite {current_suite()}. Generated {datetime.now():%Y-%m-%d %H:%M} by `python _tools/run_all.py --stage leaderboard`. Do not edit by hand.",
           "Scores are 0-100. Overall = the mean of the category scores"
           + (" (weighted, see `_shared/competition.yaml`)." if len(set(weights.values())) > 1 else ", each category counting the same."),
           "A person's `human_score` replaces the machine score wherever one was given.", "",
