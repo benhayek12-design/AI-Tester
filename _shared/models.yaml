@@ -17,17 +17,76 @@
 
 contestants:
 
-  # ---- cloud examples -------------------------------------------------------------
-  - name: Claude Opus 5.5 (subscription)
+  # ---- your contestants: cloud, through your subscriptions ----------------------------
+  - name: Claude (subscription)
     provider: claude_code      # runs through Claude Code signed in with your Claude plan: no API key,
-    model: claude-opus-5-5     # plan usage limits apply. Install Claude Code and run `claude` once to sign in.
-    effort: high
-    enabled: false
+    model: default             # plan usage limits apply. `default` = your plan's default model, or a model id.
+                               # Install Claude Code and run `claude` once to sign in.
+    enabled: true
 
   - name: ChatGPT (subscription)
     provider: codex            # runs through OpenAI's Codex CLI signed in with your ChatGPT plan: no API key,
     model: default             # plan limits apply. `default` = Codex's default model, or give a model id.
     # effort: high             # reasoning effort, if the model supports it
+    enabled: true
+
+  # ---- your contestants: local, in LM Studio on the laptop that has these models ------------
+  # The model keys below are best guesses. LM Studio's own key for each model is what counts: if one is
+  # wrong, stage 01 excludes it and lists the keys LM Studio has, or the control panel's Models tab adds
+  # them with the right keys. Sizes are the download sizes; a model needs about that much free GPU/RAM.
+  - name: Qwen3.5 4B
+    provider: lmstudio
+    model: qwen/qwen3.5-4b
+    context: auto
+    enabled: true
+
+  - name: Qwen3.5 9B
+    provider: lmstudio
+    model: qwen/qwen3.5-9b
+    context: auto
+    enabled: true
+
+  - name: Gemma 4 12B
+    provider: lmstudio
+    model: google/gemma-4-12b
+    context: auto
+    enabled: true
+
+  - name: GPT OSS 20B
+    provider: lmstudio         # mixture of experts, 12.1 GB
+    model: openai/gpt-oss-20b
+    context: auto
+    enabled: true
+
+  - name: Gemma 4 26B A4B
+    provider: lmstudio         # mixture of experts, 17.0 GB
+    model: google/gemma-4-26b-a4b
+    context: auto
+    enabled: true
+
+  - name: Inkling 2 Mini
+    provider: lmstudio         # mixture of experts, 17.6 GB
+    model: inkling-2-mini
+    context: auto
+    enabled: true
+
+  - name: Qwen4 35B A3B
+    provider: lmstudio         # mixture of experts, 36.2 GB
+    model: qwen/qwen4-35b-a3b
+    context: auto
+    enabled: true
+
+  - name: Qwen3.8 27B
+    provider: lmstudio         # dense, 17.4 GB
+    model: qwen/qwen3.8-27b
+    context: auto
+    enabled: true
+
+  # ---- cloud examples (off) ---------------------------------------------------------
+  - name: Claude Opus 5.5 (subscription)
+    provider: claude_code
+    model: claude-opus-5-5     # a fixed model instead of the plan's default
+    effort: high
     enabled: false
 
   - name: Claude Opus 5.5

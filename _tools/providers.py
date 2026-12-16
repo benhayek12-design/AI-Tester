@@ -580,8 +580,10 @@ class ClaudeCodeProvider(Provider):
         self.effort = spec.get("effort")
 
     def chat(self, messages, system, *, max_tokens=None, timeout_s=600, abort_check=None, json_schema=None):
-        args = [self.cmd, "-p", "--output-format", "json", "--model", self.model, "--tools", "",
+        args = [self.cmd, "-p", "--output-format", "json", "--tools", "",
                 "--strict-mcp-config", "--no-session-persistence"]
+        if self.model and self.model != "default":   # `default`: whatever model the Claude plan uses by default
+            args += ["--model", self.model]
         if system:
             args += ["--system-prompt", system]
         if self.effort:
