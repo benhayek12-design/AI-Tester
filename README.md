@@ -21,6 +21,7 @@ Then add your models and keys with [setup/](setup/CONTEXT.md), including your
 | Tab | What you do there |
 |---|---|
 | Home | **Run** with one button and watch the five steps; *More options* picks stages, models, categories and flags, and shows the matching command |
+| Office | every model at its desk, live: loading, thinking, writing, resting or done. Click a desk for its notebook: its thinking and answer for each test, with the score |
 | Models | switch models on and off; add LM Studio / Ollama models, Claude or ChatGPT through your subscription |
 | Results | **Open report**; the leaderboard, per-test results, logs |
 | Review | your spot-check: the judge's scores to check, with a count of how many are left; give your own 0-10 and **Update leaderboard** |

@@ -13,10 +13,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from common import (FINAL_STATUSES, RETRY_STATUSES, RUN_DIR, list_tests, read_frontmatter, ready_contestants,
-                    response_path, select, sha, write_check, write_frontmatter)
+from common import (FINAL_STATUSES, OUT_RUN_CLOUD, OUT_RUN_LOCAL, RETRY_STATUSES, RUN_DIR, list_tests, read_frontmatter,
+                    ready_contestants, response_path, select, sha, write_check, write_frontmatter)
 from providers import ChatResult, GenerationTimeout, MockProvider, NotEnoughMemory, ProviderError, ThermalAbort
 import context_window
+import office
 import toolsim
 
 SYSTEM_PROMPT_FILE = RUN_DIR / "references" / "contestant-system-prompt.md"
@@ -76,7 +77,10 @@ def ask(provider, spec, test, system, cfg, abort_check, local) -> tuple[ChatResu
     """One full attempt at a test: a single answer, or a tool-use conversation."""
     d = cfg.get("contestant_defaults", {})
     max_tokens = max_tokens_for(spec, test, cfg)
+    if local:
+        office.set_state(spec["slug"], "loading", test)
     facts = provider.ensure_context(context_need(spec, test, system, cfg), cfg) if local else {}
+    office.set_state(spec["slug"], "reading", test)
     timeout = float(test.meta.get("timeout_seconds", d.get("timeout_seconds", 600)))
     if local:
         timeout *= float(d.get("local_timeout_multiplier", 3))
@@ -92,7 +96,7 @@ def ask(provider, spec, test, system, cfg, abort_check, local) -> tuple[ChatResu
         return r, r.text, []
     # Tool-use conversation: the model calls simulated tools until it gives a FINAL ANSWER.
     messages = [{"role": "user", "content": test.prompt + "\n\n" + toolsim.protocol_text(tools)}]
-    transcript, calls = [], []
+    transcript, calls, thoughts = [], [], []
     total = ChatResult()
     for _turn in range(int(test.meta.get("max_turns", 8))):
         r = provider.chat(messages, system, max_tokens=max_tokens, timeout_s=timeout, abort_check=abort_check)
@@ -102,6 +106,8 @@ def ask(provider, spec, test, system, cfg, abort_check, local) -> tuple[ChatResu
         total.output_tokens = (total.output_tokens or 0) + (r.output_tokens or 0)
         total.refused = total.refused or r.refused
         total.finish_reason = r.finish_reason
+        if r.reasoning.strip():
+            thoughts.append(f"--- turn {_turn + 1} ---\n{r.reasoning.strip()}")
         transcript.append(f"**model:**\n\n{r.text.strip()}\n")
         call = toolsim.parse_call(r.text)
         if call is None or "FINAL ANSWER" in r.text.upper() or r.refused:
@@ -113,6 +119,7 @@ def ask(provider, spec, test, system, cfg, abort_check, local) -> tuple[ChatResu
     gen = total.seconds - (total.ttft_s or 0)
     total.tokens_per_s = total.output_tokens / gen if total.output_tokens and gen > 0.05 else None
     total.text = "\n".join(transcript)
+    total.reasoning = "\n\n".join(thoughts)
     total.extra.update(facts)
     return total, total.text, calls
 
@@ -127,8 +134,11 @@ def run_one(spec, provider, test, system, cfg, guard, args) -> str:
     thermal_retries = 0
     errors = 0
     text, calls, res = "", [], None
+    office.bind(test)
+    provider.listener = office.listener(spec["slug"])
     while True:
         if guard and local:
+            office.set_state(spec["slug"], "resting", test)
             guard.before_test()
             guard.start_monitor()
         try:
@@ -177,6 +187,8 @@ def run_one(spec, provider, test, system, cfg, guard, args) -> str:
     if calls:
         meta["tool_calls"] = calls
     write_frontmatter(path, meta, f"# {test.id} - answer from {spec['name']}\n\n{text}\n")
+    office.save_thinking(OUT_RUN_LOCAL if local else OUT_RUN_CLOUD, spec, test, text, res.reasoning if res else "")
+    office.finish(spec["slug"], test, status, meta)
     speed = f", {meta['tokens_per_s']} tok/s" if meta.get("tokens_per_s") else ""
     gpu = f", GPU peak {meta['gpu_peak_c']:.0f}°C" if meta.get("gpu_peak_c") is not None else ""
     say(f"  {status:<8} {spec['slug']:<28} {test.id:<36} {meta.get('seconds', 0):>6}s{speed}{gpu}")

@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from common import OUT_RUN_CLOUD, response_path
 from providers import SUBSCRIPTION_PROVIDERS, make_provider
 import answer
+import office
 
 
 def run(args, cfg) -> bool:
@@ -22,6 +23,7 @@ def run(args, cfg) -> bool:
         for c, t in jobs:
             print(f"  would ask {c['slug']}: {t.id}")
         return True
+    office.start(OUT_RUN_CLOUD, contestants, tests, {c["slug"]: [t for k, t in jobs if k is c] for c in contestants})
     if jobs:
         defaults = cfg.get("contestant_defaults", {})
         system = answer.system_prompt()
@@ -46,4 +48,6 @@ def run(args, cfg) -> bool:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             for f in as_completed([pool.submit(limited, c, t) for c, t in jobs]):
                 f.result()
+    for c in contestants:
+        office.done(c["slug"])
     return answer.check(OUT_RUN_CLOUD, contestants, tests, "cloud")

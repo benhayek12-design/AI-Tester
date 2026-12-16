@@ -8,6 +8,7 @@ from common import OUT_RUN_LOCAL, response_path
 from gpu_guard import GpuGuard
 from providers import make_provider
 import answer
+import office
 
 
 def run(args, cfg) -> bool:
@@ -22,6 +23,7 @@ def run(args, cfg) -> bool:
             for t in ts:
                 print(f"  would ask {slug} (local): {t.id}")
         return True
+    office.start(OUT_RUN_LOCAL, contestants, tests, todo)
     if n:
         safety = cfg.get("safety", {})
         guard = GpuGuard(safety, log_dir / "gpu-temps.csv", enabled=not args.no_gpu_guard, say=answer.say)
@@ -30,6 +32,8 @@ def run(args, cfg) -> bool:
             answer.say("  SKIPPING local models: no GPU temperature sensor was found, and running blind is off. "
                        "Install nvidia-smi / rocm-smi (see stages/02_run/02_local/CONTEXT.md), or set "
                        "allow_unmonitored: true in stages/02_run/02_local/references/safety.yaml, or pass --no-gpu-guard.")
+            for c in contestants:
+                office.done(c["slug"], "skipped", "no GPU temperature sensor, and running blind is off")
         else:
             system = answer.system_prompt()
             defaults = cfg.get("contestant_defaults", {})
@@ -47,5 +51,6 @@ def run(args, cfg) -> bool:
                 finally:
                     provider.unload()  # ejected when its tests are done, or if the run stops or crashes
                     answer.say(f"Local model {c['name']}: unloaded")
+                    office.done(c["slug"])
                 guard.reset_peak()
     return answer.check(OUT_RUN_LOCAL, contestants, tests, "local")

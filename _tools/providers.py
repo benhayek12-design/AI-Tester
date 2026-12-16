@@ -50,6 +50,7 @@ class ChatResult:
     finish_reason: str = ""
     refused: bool = False
     extra: dict = field(default_factory=dict)
+    reasoning: str = ""                  # the model's visible thinking, where the provider sends it
 
 
 def is_local(spec: dict) -> bool:
@@ -183,9 +184,18 @@ SUBSCRIPTION_PROVIDERS = ("claude_code", "codex")
 class Provider:
     def __init__(self, spec: dict, defaults: dict):
         self.spec = spec
+        self.listener = None   # optional callable(kind, piece): kind "thinking" or "answer", as text streams in
         self.model = spec.get("model", "")
         self.temperature = spec.get("temperature", defaults.get("temperature"))
         self.max_tokens = int(spec.get("max_tokens", defaults.get("max_tokens", 16000)))
+
+    def _emit(self, kind: str, piece: str) -> None:
+        """Pass a streamed piece to the listener (the control panel's Office view). Never breaks a run."""
+        if self.listener and piece:
+            try:
+                self.listener(kind, piece)
+            except Exception:  # noqa: BLE001
+                pass
 
     def api_key(self, default_env: str) -> str | None:
         env = self.spec.get("api_key_env", default_env)
@@ -256,6 +266,7 @@ class AnthropicProvider(Provider):
                     if ttft is None:
                         ttft = time.monotonic() - t0
                     parts.append(text)
+                    self._emit("answer", text)
                     if time.monotonic() - t0 > timeout_s:
                         raise GenerationTimeout(f"no complete answer after {timeout_s:.0f}s")
                 msg = stream.get_final_message()
@@ -275,10 +286,11 @@ class AnthropicProvider(Provider):
         text = "".join(b.text for b in msg.content if b.type == "text")
         out_tok = msg.usage.output_tokens
         gen_secs = secs - (ttft or 0)
+        thinking = "\n\n".join(getattr(b, "thinking", "") or "" for b in msg.content if b.type == "thinking").strip()
         return ChatResult(text=text, ttft_s=ttft, seconds=secs, input_tokens=msg.usage.input_tokens,
                           output_tokens=out_tok, tokens_per_s=(out_tok / gen_secs) if out_tok and gen_secs > 0.05 else None,
                           finish_reason=msg.stop_reason or "", refused=msg.stop_reason == "refusal",
-                          extra={"served_by": msg.model})
+                          extra={"served_by": msg.model}, reasoning=thinking)
 
 
 class OpenAICompatibleProvider(Provider):
@@ -306,6 +318,7 @@ class OpenAICompatibleProvider(Provider):
             headers["Authorization"] = f"Bearer {key}"
         r = ChatResult()
         parts: list[str] = []
+        thinking: list[str] = []
         t0 = time.monotonic()
 
         def on_line(raw: bytes):
@@ -322,11 +335,17 @@ class OpenAICompatibleProvider(Provider):
             if ev.get("error"):
                 raise ProviderError(str(ev["error"]))
             for ch in ev.get("choices") or []:
-                piece = (ch.get("delta") or {}).get("content")
+                delta = ch.get("delta") or {}
+                thought = delta.get("reasoning_content") or delta.get("reasoning")
+                if isinstance(thought, str) and thought:
+                    thinking.append(thought)
+                    self._emit("thinking", thought)
+                piece = delta.get("content")
                 if piece:
                     if r.ttft_s is None:
                         r.ttft_s = time.monotonic() - t0
                     parts.append(piece)
+                    self._emit("answer", piece)
                 if ch.get("finish_reason"):
                     r.finish_reason = ch["finish_reason"]
             if ev.get("usage"):
@@ -337,6 +356,7 @@ class OpenAICompatibleProvider(Provider):
                      timeout_s=timeout_s, abort_check=abort_check)
         r.seconds = time.monotonic() - t0
         r.text = "".join(parts)
+        r.reasoning = "".join(thinking)
         gen = r.seconds - (r.ttft_s or 0)
         if r.output_tokens and gen > 0.05:
             r.tokens_per_s = r.output_tokens / gen
@@ -443,6 +463,7 @@ class OllamaProvider(Provider):
             body["think"] = self.spec["think"]
         r = ChatResult()
         parts: list[str] = []
+        thinking: list[str] = []
         t0 = time.monotonic()
 
         def on_line(raw: bytes):
@@ -452,11 +473,16 @@ class OllamaProvider(Provider):
             ev = json.loads(line)
             if ev.get("error"):
                 raise ProviderError(ev["error"])
+            thought = (ev.get("message") or {}).get("thinking")
+            if thought:
+                thinking.append(thought)
+                self._emit("thinking", thought)
             piece = (ev.get("message") or {}).get("content")
             if piece:
                 if r.ttft_s is None:
                     r.ttft_s = time.monotonic() - t0
                 parts.append(piece)
+                self._emit("answer", piece)
             if ev.get("done"):
                 r.finish_reason = ev.get("done_reason", "stop")
                 r.input_tokens = ev.get("prompt_eval_count")
@@ -469,6 +495,7 @@ class OllamaProvider(Provider):
         stream_lines(f"{self.base}/api/chat", {}, body, on_line, timeout_s=timeout_s, abort_check=abort_check)
         r.seconds = time.monotonic() - t0
         r.text = "".join(parts)
+        r.reasoning = "".join(thinking)
         num_ctx = options.get("num_ctx")
         if num_ctx and r.input_tokens and r.input_tokens >= int(num_ctx) - 8:
             r.extra["warning"] = f"prompt filled the whole context window (num_ctx={num_ctx}); Ollama cut the start of it off"
@@ -822,10 +849,14 @@ class MockProvider(Provider):
             text = self.tool_script[min(turn, len(self.tool_script) - 1)]
         else:
             text = self.reference or "FINAL ANSWER: UNKNOWN"
+        thought = "" if json_schema else f"(mock) Reading the task: {messages[-1]['content'][:80]!r}..."
+        self._emit("thinking", thought)
+        for i in range(0, len(text), 200):
+            self._emit("answer", text[i:i + 200])
         secs = max(time.monotonic() - t0, 1e-3)
         toks = max(1, len(text) // 4)
         return ChatResult(text=text, ttft_s=secs / 2, seconds=secs, input_tokens=sum(len(m["content"]) for m in messages) // 4,
-                          output_tokens=toks, tokens_per_s=toks / secs, finish_reason="stop")
+                          output_tokens=toks, tokens_per_s=toks / secs, finish_reason="stop", reasoning=thought)
 
 
 PROVIDERS = {

@@ -14,9 +14,14 @@ split where you already pause: cloud models first (fast, parallel, billed), loca
 - `references/contestant-system-prompt.md`: the system prompt every contestant gets (`_shared/rules.md`, rule 1).
 - `tools/answer.py`: asks one contestant one test, retries API errors, writes the answer file, writes each sub-stage's check.
 - `tools/toolsim.py`: the simulated tools and plain-text protocol for [tool-use tests](../../tests/CONTEXT.md).
+- `tools/office.py`: what each model is doing right now, for the control panel's Office tab; never read by scoring.
 
 ## Every answer file
 `<sub-stage>/output/<model>/<category>/<test>.md`: frontmatter (status, timings, tokens/s, tool calls; local also
 context window and GPU peak) and the raw answer. Status `ok`, `error`, `timeout` and `refused` are final results
 (non-ok scores 0); `thermal-skipped` is not a result and is retried on the next run. Answers already on disk are
 skipped, so a stopped run continues where it left off: `--retry-errors` re-asks errors and timeouts, `--rerun` re-asks everything.
+
+Beside each sub-stage's run log, `office.py` keeps `_logs/live/<model>.json` (status now: loading, thinking, writing,
+resting, done; rewritten at most twice a second) and `_logs/thinking/<model>/<category>/<test>.txt` (the model's
+thinking, where its provider shares it: LM Studio, Ollama, the Anthropic API; not the Claude or ChatGPT apps).

@@ -24,5 +24,6 @@ live here. Run everything from the workspace root with Python 3.10+ (`pip instal
 | a stage or sub-stage folder name | the paths at the top of `common.py`, `STAGES` in `run_all.py`, the routing table in `AGENTS.md` |
 | a scorer method (`scorers.py`) | the methods table in `tests/CONTEXT.md` |
 | a test's frontmatter | `python _tools/test_index.py` |
+| the live file shape (`stages/02_run/tools/office.py`) | `office()` and `book()` in `control_panel.py`, the Office tab in `control_panel.html` |
 
 Then run `python _tools/selftest.py`; it must pass.

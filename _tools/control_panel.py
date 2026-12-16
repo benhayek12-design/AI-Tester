@@ -29,9 +29,9 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
-from common import (OUT_JUDGE, OUT_LEADERBOARD, ROOT, SAFETY_FILE, SHARED, STAGES, all_specs, answer_files,  # noqa: E402
-                    find_answer, list_tests, load_config, load_dotenv, read_frontmatter, read_response, slugify,
-                    write_frontmatter)
+from common import (OUT_CONTESTANTS, OUT_JUDGE, OUT_LEADERBOARD, OUT_RUN_CLOUD, OUT_RUN_LOCAL, ROOT,  # noqa: E402
+                    SAFETY_FILE, SHARED, STAGES, all_specs, answer_files, final_score_file, find_answer, list_tests,
+                    load_config, load_dotenv, read_frontmatter, read_response, slugify, write_frontmatter)
 
 import yaml  # noqa: E402  (after common, which explains how to install it if it is missing)
 
@@ -276,6 +276,67 @@ def review_items() -> list[dict]:
     return items
 
 
+# ---------------------------------------------------------------- the office: what each model is doing
+
+def _live() -> dict:
+    """Each model's live status file from stage 02 (cloud and local); the newest wins."""
+    out: dict = {}
+    for d in (OUT_RUN_CLOUD, OUT_RUN_LOCAL):
+        for f in (d / "_logs" / "live").glob("*.json"):
+            try:
+                st = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            if st.get("updated", 0) >= out.get(f.stem, {}).get("updated", 0):
+                out[f.stem] = st
+    return out
+
+
+def office() -> dict:
+    roster = OUT_CONTESTANTS / "contestants.md"
+    rmeta = read_frontmatter(roster)[0] if roster.exists() else {}
+    excluded = {e.get("slug"): e.get("reason", "") for e in rmeta.get("excluded") or []}
+    ready = set(rmeta.get("ready") or [])
+    live, n_tests, running = _live(), len(list_tests()), JOB.running
+    desks = []
+    for s in all_specs():
+        lv = live.get(s["slug"])
+        if s.get("enabled", True) is False and not lv:
+            continue
+        desks.append({"slug": s["slug"], "name": s["name"], "provider": s.get("provider"), "local": s["local"],
+                      "answered": len(answer_files(s["slug"])), "total": n_tests,
+                      "roster": "ready" if s["slug"] in ready else ("excluded" if s["slug"] in excluded else ""),
+                      "excluded": excluded.get(s["slug"], ""), "live": lv,
+                      "stale": bool(lv and not running and lv.get("state") not in ("done", "skipped", "waiting"))})
+    return {"desks": desks, "running": running, "now": time.time()}
+
+
+def book(slug: str) -> dict:
+    """A model's notebook: one page per answered test (its thinking and its answer), plus the page it is writing now."""
+    if not re.fullmatch(r"[\w.-]{1,120}", slug or ""):
+        raise ValueError("unknown model")
+    from office import split_thinking
+    titles = {t.id: t.title for t in list_tests()}
+    pages = []
+    for p in answer_files(slug):
+        meta, text = read_response(p)
+        thought_file = p.parents[2] / "_logs" / "thinking" / slug / p.parent.name / (p.stem + ".txt")
+        reasoning = thought_file.read_text(encoding="utf-8") if thought_file.exists() else ""
+        thinking, answer = split_thinking(text, reasoning)
+        tid = meta.get("test") or f"{p.parent.name}/{p.stem}"
+        sm, _ = final_score_file(slug, tid)
+        pages.append({"test": tid, "title": titles.get(tid, tid), "status": meta.get("status"),
+                      "seconds": meta.get("seconds"), "tokens_per_s": meta.get("tokens_per_s"),
+                      "finished": meta.get("finished") or "", "error": meta.get("error", ""),
+                      "thinking": thinking[-40000:], "answer": answer[:40000],
+                      "score": sm.get("score") if sm.get("status") == "scored" else None,
+                      "human_score": sm.get("human_score"), "score_status": sm.get("status", "not scored")})
+    pages.sort(key=lambda x: x["finished"])
+    spec = next((s for s in all_specs() if s["slug"] == slug), {"name": slug})
+    return {"slug": slug, "name": spec.get("name", slug), "pages": pages, "live": _live().get(slug),
+            "running": JOB.running}
+
+
 # ---------------------------------------------------------------- edits
 
 def safe_path(rel: str) -> Path:
@@ -490,6 +551,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send(200, JOB.state(int(q.get("since", 0))))
             if url.path == "/api/review":
                 return self._send(200, review_items())
+            if url.path == "/api/office":
+                return self._send(200, office())
+            if url.path == "/api/book":
+                return self._send(200, book(q.get("slug", "")))
             if url.path == "/api/file":
                 p = safe_path(q.get("path", ""))
                 if not p.exists():
