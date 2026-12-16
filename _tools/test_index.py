@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Write the test bank's indexes from the tests themselves: tests/_index.md and tests/<category>/_index.md.
+"""Write the test bank's index from the tests themselves: tests/_index.md.
 
-    python _tools/test_index.py           rebuild them
-    python _tools/test_index.py --check   exit 1 if any index is out of date (selftest runs this)
+    python _tools/test_index.py           rebuild it
+    python _tools/test_index.py --check   exit 1 if it is out of date (selftest runs this)
 
-Each line comes from the test's own frontmatter (title, description, difficulty, scoring), so the
-indexes cannot drift from the tests. Never edit an _index.md by hand: change the test and rebuild.
+Each row comes from the test's own frontmatter (title, description, difficulty, scoring), so the
+index cannot drift from the tests. Never edit _index.md by hand: change the test and rebuild.
 """
 from __future__ import annotations
 
@@ -26,30 +26,25 @@ def scored_by(scoring: list[dict]) -> str:
 
 
 def build() -> dict[Path, str]:
-    """Every index file and the text it should hold."""
-    files: dict[Path, str] = {}
-    summary = []
+    """The index file and the text it should hold: one section per category, one row per test."""
+    sections, total, n_cats = [], 0, 0
     for cat in sorted(d for d in TESTS.iterdir() if d.is_dir() and not d.name.startswith((".", "_"))):
         rows = []
         for test_md in sorted(cat.glob("*/test.md")):
             meta, _ = read_frontmatter(test_md)
             off = " (off)" if meta.get("enabled", True) is False else ""
-            rows.append(f"| [{meta.get('title', test_md.parent.name)}]({test_md.parent.name}/test.md){off} | "
+            rows.append(f"| [{meta.get('title', test_md.parent.name)}]({cat.name}/{test_md.parent.name}/test.md){off} | "
                         f"{meta.get('description', '')} | {meta.get('difficulty', '')} | "
                         f"{scored_by(meta.get('scoring') or [])} |")
         if not rows:
             continue
-        files[cat / "_index.md"] = "\n".join([
-            HEADER, f"# {cat.name} - the tests in this category", "",
-            f"{len(rows)} tests. How the category is scored: [CONTEXT.md](CONTEXT.md).", "",
-            "| Test | What it checks | Difficulty | Scored by |", "|---|---|---|---|", *rows, ""])
-        summary.append(f"| [{cat.name}]({cat.name}/_index.md) | {len(rows)} |")
-    n = sum(int(r.rsplit("|", 2)[1]) for r in summary)
-    files[TESTS / "_index.md"] = "\n".join([
-        HEADER, "# Tests - every category in the bank", "",
-        f"{n} tests in {len(summary)} categories. What each category measures: [CONTEXT.md](CONTEXT.md).", "",
-        "| Category | Tests |", "|---|---|", *summary, ""])
-    return files
+        total, n_cats = total + len(rows), n_cats + 1
+        sections += [f"## {cat.name}", "", "| Test | What it checks | Difficulty | Scored by |", "|---|---|---|---|",
+                     *rows, ""]
+    text = "\n".join([HEADER, "# Tests - every test in the bank", "",
+                      f"{total} tests in {n_cats} categories. How each category is scored, and how to add a test: "
+                      "[CONTEXT.md](CONTEXT.md).", "", *sections])
+    return {TESTS / "_index.md": text}
 
 
 def main() -> int:
@@ -62,7 +57,7 @@ def main() -> int:
         return 1 if stale else 0
     for p, text in files.items():
         p.write_text(text, encoding="utf-8", newline="\n")
-    print(f"wrote {len(files)} indexes under tests/")
+    print("wrote tests/_index.md")
     return 0
 
 

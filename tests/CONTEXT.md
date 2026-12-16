@@ -1,36 +1,42 @@
 # tests - the question bank, one folder per test
 
-A shelf: every test is `tests/<category>/<test-name>/test.md`, copied from [the template](../_templates/test.md),
-plus any files its scorer needs (`hidden_tests.py` for code). Stage 02 sends each test's `## Prompt` to every
-contestant; stage 03 scores the answer with the scorers listed in its frontmatter: scripts in 03.1, the judge in 03.2.
-A category whose prompts are built at run time keeps the builder beside its tests (`long-context/generators.py`).
+Every test is `tests/<category>/<test-name>/test.md`, plus any file its scorer needs (`hidden_tests.py` for code).
+Stage 02 sends each test's `## Prompt` to every contestant; stage 03 scores the answer with the scorers listed in
+its frontmatter: scripts in 03.1, the judge in 03.2. Every test, with what it checks and how it is scored:
+[_index.md](_index.md), generated from the tests themselves.
 
-| Category | Scored by |
+## Categories
+
+| Category | How an answer is scored |
 |---|---|
-| [coding](coding/CONTEXT.md) | hidden unit tests |
-| [debugging](debugging/CONTEXT.md) | hidden unit tests on the fixed code |
-| [math-logic](math-logic/CONTEXT.md) | exact answer |
-| [data-extraction](data-extraction/CONTEXT.md) | field-by-field JSON match |
-| [long-context](long-context/CONTEXT.md) | facts found in a generated 8k-100k token document |
-| [hallucination](hallucination/CONTEXT.md) | says UNKNOWN when it should, answers when it can |
-| [puzzles](puzzles/CONTEXT.md) | simulation: maze walk, ladder steps, sudoku rules |
-| [tool-use](tool-use/CONTEXT.md) | tool-call format, tools used, final answer |
-| [writing](writing/CONTEXT.md) | judge + word count + required elements |
-| [summarization](summarization/CONTEXT.md) | judge + length / format rules |
+| coding | The code is pulled out of the reply and run against the test's `hidden_tests.py` in a temporary folder; score = share of hidden tests passed. Contestants never see the hidden tests. |
+| debugging | The contestant gets broken code and its intended behaviour (the docstrings are the spec) and returns the fixed code, scored by `hidden_tests.py` like coding. |
+| math-logic | The reply ends with `FINAL ANSWER: ...`, compared with the answer key (numbers within a tolerance, fractions and percentages understood). Every key was checked by brute force. |
+| data-extraction | The reply is JSON in a given shape; score = share of fields matching the key. Numbers allow a small tolerance, phone numbers compare digits only, text ignores case and spacing. |
+| long-context | The prompt is built at run time by [long-context/generators.py](long-context/generators.py): town records from a fixed seed, with "needles" at set depths. Score = share of needle facts in the final answer. The 100k test costs about 100k input tokens per cloud model. |
+| hallucination | Trick questions (an invented person, a false premise, a fact not in the given text) need `FINAL ANSWER: UNKNOWN`; control questions need the real answer, so always saying UNKNOWN scores badly too. |
+| puzzles | A script replays the answer: walks the maze, checks every ladder step, validates the sudoku grid. Any correct solution scores; a valid but longer route scores a little less. |
+| tool-use | Simulated tools (`calculator`, `lookup`, `convert`, in [toolsim.py](../stages/02_run/tools/toolsim.py)) through one plain-text protocol: the model replies with one JSON line such as `{"tool": "lookup", "input": "price:SKU-1042"}` and gets `TOOL RESULT: ...` back, up to 8 turns. Score = 20% well-formed calls + 30% every required tool used + 50% correct final answer. The data lives in each test's `lookup_table`. |
+| writing | The judge scores against [the writing rubric](../stages/03_score/02_judge/references/rubrics/writing.md); scripts check word count and required elements. The tests most worth a human spot-check. |
+| summarization | The judge scores against [the summarization rubric](../stages/03_score/02_judge/references/rubrics/summarization.md), using the test's `## Judge notes`; scripts check length and format. |
 
-Every test, counted and described: [_index.md](_index.md), generated from the tests by `python _tools/test_index.py`.
+## Add or edit a test
+1. Copy [_template.md](_template.md) to `tests/<category>/<test-name>/test.md` and fill it in. For coding, also write
+   `hidden_tests.py` with `def test_...()` functions that import from `solution`.
+2. Run `python _tools/test_index.py` to rebuild `_index.md`.
+3. Run `python _tools/selftest.py`: it fails if the index is stale or the reference answer does not score full marks.
 
 ## A test file
+- Frontmatter: `title`, `description` (one line, shown in the index), `difficulty`, `scoring` (a list of scorers,
+  each with `method`, `weight` and its fields); optional `max_tokens`, `timeout_seconds`, `enabled: false`,
+  `tools` + `lookup_table` (tool-use), `generator` (long-context).
+- `## Prompt`: sent to the contestant word for word. It must say exactly how to give the answer.
+- `## Reference answer`: a perfect answer, never sent. For a tool-use test it is a script of turns separated by
+  `~~~next~~~` lines, replayed by the selftest's mock contestant.
+- `## Judge notes`: judged tests only; the key facts for the judge, never sent to contestants.
 
-- Frontmatter: `title`, `description` (one line, shown in the indexes), `difficulty`, `scoring` (list of scorers,
-  each with `method`, `weight` and its fields);
-  optional `max_tokens`, `timeout_seconds`, `enabled: false`, `tools` + `lookup_table` (tool-use),
-  `generator` (long-context).
-- `## Prompt`: sent to the contestant word for word. Must say exactly how to give the answer.
-- `## Reference answer`: a perfect answer, never sent. `python _tools/selftest.py` checks it scores full marks.
-- `## Judge notes`: judged tests only; key facts for the judge, never sent to contestants.
-
-## Scorer methods (in [scorers.py](../stages/03_score/01_scripts/tools/scorers.py), and `judge` in [judge.py](../stages/03_score/02_judge/tools/judge.py))
+## Scorer methods
+Script methods are in [scorers.py](../stages/03_score/01_scripts/tools/scorers.py); `judge` is in [judge.py](../stages/03_score/02_judge/tools/judge.py).
 
 | Method | Fields | Scores |
 |---|---|---|
@@ -47,9 +53,6 @@ Every test, counted and described: [_index.md](_index.md), generated from the te
 | `text_rules` | `must_include`, `must_not_include`, `bullet_count`, `last_line_regex` | share of rules met |
 | `judge` | `rubric` (path from the workspace root; default `stages/03_score/02_judge/references/rubrics/<category>.md`) | mean of the judge's 0-10 criterion scores |
 
-## Rules for the shelf
-
-- Changing a test changes the competition: archive the current round first (`python _tools/archive_run.py`).
-- A test's folder name is its id in every output path; rename only between rounds.
-- After adding or editing a test, run `python _tools/test_index.py` (rebuilds the indexes), then `python _tools/selftest.py`
-  (fails on a stale index, or a reference answer that does not score full marks).
+## Rules
+- Changing a test changes the competition: archive the current round first (`python _tools/archive_run.py "name"`).
+- A test's folder name is its id in every output path; rename it only between rounds.

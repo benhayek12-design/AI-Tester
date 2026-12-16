@@ -4,10 +4,10 @@ One job: give every answer from stage 02 a final 0-1 score, using the scorers it
 runs as two sub-stages, split where cost and certainty change: scripts first (free, exact, no key), then the judge
 model for the open-ended parts only (paid, needs a key or a subscription).
 
-| Sub-stage | Job | Run alone |
-|---|---|---|
-| [01_scripts](01_scripts/CONTEXT.md) | every answer scored by script; judged tests marked `needs_judge` | `python _tools/run_all.py --stage score.scripts` |
-| [02_judge](02_judge/CONTEXT.md) | the judge scores the open-ended part and combines the score | `python _tools/run_all.py --stage score.judge` |
+| Sub-stage | Job |
+|---|---|
+| [01_scripts](01_scripts/CONTEXT.md) | every answer scored by script; judged tests marked `needs_judge` |
+| [02_judge](02_judge/CONTEXT.md) | the judge scores the open-ended part and combines the score |
 
 `--stage score` runs both in order; `--rescore` scores again (a person's `human_score` is kept while the answer is unchanged).
 

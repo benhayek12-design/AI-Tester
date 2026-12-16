@@ -1,37 +1,37 @@
 # AI-Tester - a competition between AI models
 
-Every contestant model answers the same bank of tests; scripts and a judge model score the answers; a leaderboard ranks them.
-Form: an ICM Pipeline, with a Shelf of tests and a Record library of finished rounds.
+## Purpose
+Every contestant model answers the same bank of tests; scripts and a judge model score the answers; a person
+spot-checks a sample; a leaderboard and a visual report rank the models.
 
-## Where things live
-
-| Folder | What it holds |
+## Routing
+| Task | Go to |
 |---|---|
-| `stages/` | the pipeline, in order; 02 and 03 split into sub-stages; each stage keeps its own `tools/`: [CONTEXT.md](CONTEXT.md) maps it |
-| `tests/` | the question bank, one folder per test: [tests/CONTEXT.md](tests/CONTEXT.md), every test in [tests/_index.md](tests/_index.md) |
-| `setup/` | first-time setup: install, keys, subscriptions, local models: [setup/CONTEXT.md](setup/CONTEXT.md) |
-| `_shared/` | factory several stages read: contestants, competition settings, rules: [_shared/CONTEXT.md](_shared/CONTEXT.md) |
-| `_templates/` | blank starters: a new test is a copy of [test.md](_templates/test.md) |
-| `_tools/` | scripts more than one stage uses: [_tools/CONTEXT.md](_tools/CONTEXT.md) |
-| `_archive/` | finished rounds, one record each: [_archive/CONTEXT.md](_archive/CONTEXT.md) |
-| `_garbage/` | files set aside by hand, on this computer only (git-ignored); never load them, never route to them |
+| First-time setup: install, keys, subscriptions, local models | [setup/](setup/CONTEXT.md) |
+| Run a whole competition | `python _tools/run_all.py`, or the control panel: `python _tools/control_panel.py` |
+| 01 Check which contestants answer | [stages/01_contestants/](stages/01_contestants/CONTEXT.md) |
+| 02 Every contestant answers every test: cloud, then local | [stages/02_run/](stages/02_run/CONTEXT.md) |
+| 03 Score every answer: scripts, then the judge | [stages/03_score/](stages/03_score/CONTEXT.md) |
+| 04 A person spot-checks the judge's scores | [stages/04_review/](stages/04_review/CONTEXT.md) |
+| 05 Rank the contestants, build the report | [stages/05_leaderboard/](stages/05_leaderboard/CONTEXT.md) |
+| Add or edit a test | [tests/](tests/CONTEXT.md); every test is listed in [tests/_index.md](tests/_index.md) |
+| Add or edit a contestant | `_shared/models.yaml` |
+| Change answer limits, the judge, the review sample or category weights | `_shared/competition.yaml` |
+| The fair-play rules | [_shared/rules.md](_shared/rules.md) |
+| Change code | the stage's own `CONTEXT.md` (its Tools), then [_tools/](_tools/CONTEXT.md) |
+| Report status | every `stages/**/output/check.md`, then `stages/05_leaderboard/output/leaderboard.md` |
+| Start a new round | `python _tools/archive_run.py "name"`; finished rounds are listed in `_archive/_index.md` |
 
-## Route by what just happened
-
-| If | Go to | Then stop at |
-|---|---|---|
-| a new machine or a first run | [setup](setup/CONTEXT.md) | stage 01 check |
-| starting a competition | [01_contestants](stages/01_contestants/CONTEXT.md), or run `python _tools/run_all.py` for every stage | each output's `check.md` |
-| a person wants buttons | `python _tools/control_panel.py` (or double-click `control-panel.bat` / `control-panel.command`) | the page in their browser |
-| a check passed | the next numbered stage or sub-stage | its check |
-| adding or editing a contestant | [_shared/models.yaml](_shared/models.yaml) | stage 01 check |
-| adding a test | [tests/CONTEXT.md](tests/CONTEXT.md) | `python _tools/selftest.py` passes |
-| asked for status | `stages/**/output/check.md`, then `stages/05_leaderboard/output/leaderboard.md` if it exists | report what exists |
-| asked to review scores | [04_review](stages/04_review/CONTEXT.md) | the person's `human_score` entries |
-| changing code | the stage's own `CONTEXT.md` (its Tools), then [_tools/CONTEXT.md](_tools/CONTEXT.md), "What else changes" | `python _tools/selftest.py` passes |
-| starting a new round | `python _tools/archive_run.py "name"` | outputs empty again |
-
-## The one rule
-
-Nothing moves to the next stage or sub-stage until the last one's check passes. `run_all.py` enforces this.
-Stage 04 is the one deliberate exception, explained in its contract.
+## Rules
+- Read the relevant folder's `CONTEXT.md` before working, and load only what the task needs. Never load
+  `_archive/` or `_garbage/` unless the task is about them.
+- Stages run in number order, sub-stages too (02 splits into cloud then local, 03 into scripts then judge).
+  One starts only when the previous `output/check.md` says `pass`; `run_all.py` enforces this. Stage 04 is the
+  one exception: it never blocks, because a person reviews only what they have time for.
+- Run every command from this folder.
+- One fact, one home. `_shared/` holds only what several stages read; a file one stage reads lives in that
+  stage's `references/`. Link to a fact; do not copy it.
+- `output/` folders are generated: change the inputs or the code, never the outputs. A person's `human_score`
+  in a judge score file is the one hand edit.
+- Change tests, prompts and rubrics between rounds, not during one: archive the round first.
+- After changing a test or code, run `python _tools/selftest.py`; it must pass.

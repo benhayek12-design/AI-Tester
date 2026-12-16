@@ -1,9 +1,9 @@
 # AI-Tester
 
-A competition between AI models. Cloud and local models answer the same bank of tests ([the full list](tests/_index.md)): coding,
-debugging, maths and logic, data extraction, long context, hallucination, puzzles, tool use, writing and
-summarization. Scripts and a judge model score the answers, you spot-check a sample, and a leaderboard and a
-one-page visual report rank the models. One command runs everything; local models run last, under a GPU heat guard.
+A competition between AI models. Cloud and local models answer the same bank of tests (coding, debugging, maths and
+logic, data extraction, long context, hallucination, puzzles, tool use, writing, summarization). Scripts and a judge
+model score the answers, you spot-check a sample, and a leaderboard and a one-page visual report rank the models.
+Local models run last, under a GPU heat guard.
 
 ## Quick start
 
@@ -13,20 +13,22 @@ python _tools/selftest.py           # no keys, no GPU: checks the whole pipeline
 python _tools/control_panel.py      # the control panel in your browser (or double-click control-panel.bat)
 ```
 
-Then add your models and keys: [setup/](setup/CONTEXT.md) walks you through it, including using your
-[Claude or ChatGPT subscription](setup/subscriptions.md) instead of an API key, and [local models](setup/local-models.md)
-with LM Studio or Ollama.
+Then add your models and keys with [setup/](setup/CONTEXT.md), including your
+[Claude or ChatGPT subscription](setup/subscriptions.md) instead of an API key, or [local models](setup/local-models.md).
 
-## How it is laid out
+## The control panel
 
-The workspace follows ICM (Interpretable Context Methodology, [icm-architect](https://github.com/RinDig/icm-architect)):
-numbered folders set the order, each folder's `CONTEXT.md` says what it reads, does and writes, and every result is
-a plain file you can open. People can start here; agents start at [AGENTS.md](AGENTS.md).
-
-| Where | What |
+| Tab | What you do there |
 |---|---|
-| [The pipeline](CONTEXT.md) | five stages; *run* splits into cloud and local, *score* into scripts and the judge |
-| [The tests](tests/_index.md) | every test, what it checks and how it is scored; [add your own](tests/CONTEXT.md) |
-| [Results](stages/05_leaderboard/CONTEXT.md) | the leaderboard, per-test results, CSV and `report.html` |
-| [Fair play](_shared/rules.md) | the rules that keep the contest fair, including that model code runs on your machine |
-| [Past rounds](_archive/CONTEXT.md) | each finished round, with its winner |
+| Home | **Run** with one button and watch the five steps; *More options* picks stages, models, categories and flags, and shows the matching command |
+| Models | switch models on and off; add LM Studio / Ollama models, Claude or ChatGPT through your subscription |
+| Results | **Open report**; the leaderboard, per-test results, logs, and the spot-check sample to score yourself |
+| Settings | the judge, API keys, the settings files, every script with its command line, and the GPU monitor |
+
+Everything the panel does, the command line can do too: it runs the same scripts.
+
+## Find your way around
+
+The workspace follows ICM (Interpretable Context Methodology): numbered folders set the order, a folder that needs
+instructions has a `CONTEXT.md`, and every result is a plain file you can open. The map is [AGENTS.md](AGENTS.md);
+every test is listed in [tests/_index.md](tests/_index.md), and the fair-play rules are in [_shared/rules.md](_shared/rules.md).

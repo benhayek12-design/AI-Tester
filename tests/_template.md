@@ -1,7 +1,7 @@
 ---
 # Copy this file to tests/<category>/<test-name>/test.md, fill it in, delete these comments.
 title: Short human title
-description: "one line: what it checks"   # shown in tests/<category>/_index.md
+description: "one line: what it checks"   # shown in tests/_index.md
 difficulty: easy            # easy | medium | hard (for your own sorting; not used in scoring)
 # max_tokens: 16000         # optional: raise the answer budget for this test
 # timeout_seconds: 600      # optional: cloud time limit (local models get 3x)
