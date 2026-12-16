@@ -5,3 +5,6 @@ __pycache__/
 .venv/
 venv/
 _garbage/
+# Run results are new every round (ICM product): kept on this machine, never pushed. The empty folders stay.
+stages/**/output/*
+!stages/**/output/.gitkeep

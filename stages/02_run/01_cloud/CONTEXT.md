@@ -22,6 +22,7 @@ Do NOT load: tests' `## Reference answer` or `## Judge notes` sections (never se
 ## Outputs
 - `<model>/<category>/<test>.md` -> `output/` (shape: [02_run](../CONTEXT.md))
 - `_logs/run-log.md` -> `output/`
+- `_logs/live/` and `_logs/thinking/` -> `output/`: for the control panel's Office tab (shape: [02_run](../CONTEXT.md)); never scored
 - `check.md` -> `output/`
 
 ## Check
