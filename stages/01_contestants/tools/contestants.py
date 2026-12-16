@@ -28,6 +28,7 @@ def run(args, cfg) -> bool:
     for s in specs:
         reason = ""
         if not args.no_ping:
+            p = None
             try:
                 p = make_provider(s, defaults)
                 t0 = time.monotonic()
@@ -39,6 +40,9 @@ def run(args, cfg) -> bool:
             except Exception as e:  # noqa: BLE001
                 reason = f"{type(e).__name__}: {str(e)[:300]}"
                 print(f"  EXCLUDED  {s['name']}: {reason}")
+            finally:
+                if p is not None and s["local"]:
+                    p.unload()  # never leave a local model in memory: the next one would pile on top
         else:
             print(f"  listed    {s['name']} (not pinged)")
         if reason:

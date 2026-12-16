@@ -15,7 +15,7 @@ from pathlib import Path
 
 from common import (FINAL_STATUSES, RETRY_STATUSES, RUN_DIR, list_tests, read_frontmatter, ready_contestants,
                     response_path, select, sha, write_check, write_frontmatter)
-from providers import ChatResult, GenerationTimeout, MockProvider, ProviderError, ThermalAbort
+from providers import ChatResult, GenerationTimeout, MockProvider, NotEnoughMemory, ProviderError, ThermalAbort
 import context_window
 import toolsim
 
@@ -146,6 +146,10 @@ def run_one(spec, provider, test, system, cfg, guard, args) -> str:
                 break
         except GenerationTimeout as e:
             status, meta["error"] = "timeout", str(e)
+            break
+        except NotEnoughMemory as e:  # waiting will not free memory: record it and move on
+            status, meta["error"] = "error", str(e)
+            say(f"    {spec['slug']} on {test.id}: {e}")
             break
         except ProviderError as e:
             errors += 1

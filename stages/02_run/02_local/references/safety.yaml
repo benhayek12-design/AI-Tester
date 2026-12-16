@@ -18,4 +18,10 @@ max_continuous_minutes: 45  # after this much work in a row...
 break_minutes: 5            # ...take a break this long
 vram_warn_percent: 95
 
+# Memory: before loading a local model, AI-Tester unloads any other model and checks it will fit. A model that
+# needs more than the free memory is refused (an error for that model) instead of freezing the computer.
+memory_check: true           # false only if you are sure, e.g. a machine where LM Studio loads into GPU memory
+ram_reserve_gb: 3            # kept free for Windows and your other apps
+kv_mb_per_1k_tokens: 64      # rough memory per 1,000 tokens of context window, on top of the model file
+
 allow_unmonitored: false    # false: no temperature sensor found = local models are skipped, not run blind

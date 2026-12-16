@@ -41,8 +41,11 @@ def run(args, cfg) -> bool:
                 tests_left.sort(key=lambda t: answer.context_need(c, t, system, cfg))
                 answer.say(f"Local model {c['name']}: {len(tests_left)} tests")
                 provider = make_provider(c, defaults)
-                for t in tests_left:
-                    answer.run_one(c, provider, t, system, cfg, guard if guard.active else None, args)
-                provider.unload()
+                try:
+                    for t in tests_left:
+                        answer.run_one(c, provider, t, system, cfg, guard if guard.active else None, args)
+                finally:
+                    provider.unload()  # ejected when its tests are done, or if the run stops or crashes
+                    answer.say(f"Local model {c['name']}: unloaded")
                 guard.reset_peak()
     return answer.check(OUT_RUN_LOCAL, contestants, tests, "local")

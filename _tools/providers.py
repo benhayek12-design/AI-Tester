@@ -482,6 +482,48 @@ class OllamaProvider(Provider):
             pass
 
 
+class NotEnoughMemory(ProviderError):
+    """A local model was refused before loading: it would not fit in free memory. Not retried."""
+
+
+def free_memory_bytes() -> int | None:
+    """Memory a model can load into right now: free RAM, plus free VRAM on an NVIDIA card. None if unknown."""
+    ram = None
+    try:
+        if os.name == "nt":
+            import ctypes
+
+            class MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+            st = MEMORYSTATUSEX()
+            st.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(st)):
+                ram = int(st.ullAvailPhys)
+        elif os.path.exists("/proc/meminfo"):
+            with open("/proc/meminfo", encoding="ascii") as f:
+                for line in f:
+                    if line.startswith("MemAvailable:"):
+                        ram = int(line.split()[1]) * 1024
+    except Exception:  # noqa: BLE001
+        ram = None
+    if ram is None:
+        return None
+    vram = 0
+    smi = shutil.which("nvidia-smi")
+    if smi:
+        try:
+            out = subprocess.run([smi, "--query-gpu=memory.free", "--format=csv,noheader,nounits"],
+                                 capture_output=True, text=True, timeout=10).stdout
+            vram = sum(int(x) for x in out.split() if x.strip().isdigit()) * 1024 * 1024
+        except Exception:  # noqa: BLE001
+            vram = 0
+    return ram + vram
+
+
 class LMStudioProvider(OpenAICompatibleProvider):
     """LM Studio. Answers through its OpenAI-compatible endpoint; loads the model with the right
     context length through LM Studio's REST API (LM Studio 0.4 or newer)."""
@@ -536,6 +578,8 @@ class LMStudioProvider(OpenAICompatibleProvider):
             return facts
         for inst, _ in loaded:  # too small: unload, then load bigger
             request_json("POST", f"{self.root}/api/v1/models/unload", {"instance_id": inst}, self._headers(), timeout=120)
+        self.unload_others()     # one model in memory at a time: a second one can freeze a laptop
+        self._check_memory(info, size, cfg)
         res = request_json("POST", f"{self.root}/api/v1/models/load",
                            {"model": info.get("key", self.model), "context_length": size, "echo_load_config": True},
                            self._headers(), timeout=900)
@@ -544,6 +588,37 @@ class LMStudioProvider(OpenAICompatibleProvider):
         facts["context_window"] = self.loaded_ctx
         facts["model_load_seconds"] = res.get("load_time_seconds")
         return facts
+
+    def unload_others(self):
+        """Unload every other chat model LM Studio holds, so only this one is in memory."""
+        data = request_json("GET", f"{self.root}/api/v1/models", headers=self._headers(), timeout=30)
+        for m in data.get("models", []):
+            if m.get("type") != "llm":
+                continue
+            for i in m.get("loaded_instances") or []:
+                if i.get("id") and i.get("id") != self.instance:
+                    try:
+                        request_json("POST", f"{self.root}/api/v1/models/unload", {"instance_id": i["id"]},
+                                     self._headers(), timeout=120)
+                    except ProviderError:
+                        pass
+
+    def _check_memory(self, info, context, cfg):
+        """Refuse to load a model that will not fit in free memory: an overfull machine freezes, it does not fail."""
+        safety = cfg.get("safety") or {}
+        if not safety.get("memory_check", True):
+            return
+        free = free_memory_bytes()
+        size = info.get("size_bytes") or 0
+        if free is None or not size:
+            return
+        gb = 1024 ** 3
+        need = size + context / 1000 * float(safety.get("kv_mb_per_1k_tokens", 64)) * 1024 ** 2 \
+            + float(safety.get("ram_reserve_gb", 3)) * gb
+        if need > free:
+            raise NotEnoughMemory(f"not enough free memory to load {self.model} safely with a {context}-token window: "
+                                f"needs about {need / gb:.1f} GB, {free / gb:.1f} GB is free. Close other apps, set a "
+                                f"lower max_context for this model, or switch it off.")
 
     def chat(self, messages, system, **kw):
         saved = self.model
