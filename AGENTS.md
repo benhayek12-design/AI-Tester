@@ -14,6 +14,7 @@ Form: an ICM Pipeline, with a Shelf of tests and a Record library of finished ro
 | `_templates/` | blank starters: a new test is a copy of [test.md](_templates/test.md) |
 | `_tools/` | scripts more than one stage uses: [_tools/CONTEXT.md](_tools/CONTEXT.md) |
 | `_archive/` | finished rounds, one record each: [_archive/CONTEXT.md](_archive/CONTEXT.md) |
+| `_garbage/` | files set aside by hand, on this computer only (git-ignored); never load them, never route to them |
 
 ## Route by what just happened
 

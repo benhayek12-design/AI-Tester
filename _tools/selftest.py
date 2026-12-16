@@ -27,7 +27,7 @@ sys.path.insert(0, str(HERE))
 def main() -> int:
     tmp = Path(tempfile.mkdtemp(prefix="aitester-selftest-"))
     try:
-        base = shutil.ignore_patterns(".git", "__pycache__", ".env")
+        base = shutil.ignore_patterns(".git", "__pycache__", ".env", "_garbage")
 
         def ignore(folder, names):  # past rounds stay behind; the _archive shelf's own files come along
             skip = set(base(folder, names))
