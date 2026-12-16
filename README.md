@@ -22,7 +22,8 @@ Then add your models and keys with [setup/](setup/CONTEXT.md), including your
 |---|---|
 | Home | **Run** with one button and watch the five steps; *More options* picks stages, models, categories and flags, and shows the matching command |
 | Models | switch models on and off; add LM Studio / Ollama models, Claude or ChatGPT through your subscription |
-| Results | **Open report**; the leaderboard, per-test results, logs, and the spot-check sample to score yourself |
+| Results | **Open report**; the leaderboard, per-test results, logs |
+| Review | your spot-check: the judge's scores to check, with a count of how many are left; give your own 0-10 and **Update leaderboard** |
 | Settings | the judge, API keys, the settings files, every script with its command line, and the GPU monitor |
 
 Everything the panel does, the command line can do too: it runs the same scripts.

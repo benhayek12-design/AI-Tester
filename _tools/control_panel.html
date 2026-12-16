@@ -26,6 +26,7 @@
   nav button { border:0; background:none; font:inherit; color:var(--muted); padding:6px 12px; border-radius:999px; cursor:pointer; }
   nav button:hover { color:var(--ink); }
   nav button.on { background:var(--ink); color:var(--panel); }
+  nav .badge:not(:empty) { margin-left:6px; font-size:11px; background:var(--accent, #7c6cf0); color:#fff; border-radius:999px; padding:1px 7px; }
   .status { margin-left:auto; display:flex; gap:14px; align-items:center; font-size:13px; color:var(--muted); }
   .status span { display:inline-flex; align-items:center; gap:6px; white-space:nowrap; cursor:default; }
   #jobStatus { cursor:pointer; }
@@ -145,7 +146,7 @@
 <body>
 <header><div class="bar">
   <div class="brand">AI-Tester</div>
-  <nav id="nav"><button data-tab="home" class="on">Home</button><button data-tab="models">Models</button><button data-tab="results">Results</button><button data-tab="settings">Settings</button></nav>
+  <nav id="nav"><button data-tab="home" class="on">Home</button><button data-tab="models">Models</button><button data-tab="results">Results</button><button data-tab="review">Review<span class="badge" id="rvBadge"></span></button><button data-tab="settings">Settings</button></nav>
   <div class="status">
     <span id="gpuStatus" title="GPU temperature"><i class="dot"></i><em style="font-style:normal">GPU</em></span>
     <span id="jobStatus" title="Show the log"><i class="dot"></i><em style="font-style:normal">Idle</em></span>
@@ -217,8 +218,16 @@
     <a onclick="openFile('stages/02_run/02_local/output/_logs/run-log.md')">Local log</a><span class="muted">·</span>
     <a onclick="openFile('stages/02_run/02_local/output/_logs/gpu-temps.csv')">GPU log</a></div>
   <div class="card md" id="board" style="margin-top:16px"><div class="empty">No results yet. Run the competition from Home.</div></div>
-  <h2 id="rvHead">Spot-check</h2>
-  <p class="muted small" style="margin-top:-6px">A small sample of judge-scored answers. Give your own 0-10 to any you have time for; it replaces the judge's. Skipped ones keep the judge's score.</p>
+</section>
+
+<!-- REVIEW -->
+<section id="review">
+  <div class="row"><div class="grow"><h1 id="rvHead">Human review</h1></div>
+    <a onclick="openFile('stages/04_review/output/review-queue.md')">Queue file</a><span class="muted">·</span>
+    <a onclick="openFile('stages/04_review/CONTEXT.md')">How it works</a></div>
+  <p class="lead">A small, fair sample of the judge's scores for you to spot-check: every answer the judge was unsure about,
+    plus a few random ones per model and category. Give your own 0-10 to any you have time for; it replaces the judge's.
+    Skipped ones keep the judge's score. Nothing waits on you.</p>
   <div class="list" id="reviewList"></div>
   <div class="row" style="margin-top:12px"><button class="b" id="refreshQueue">Pick sample again</button><button class="b main" id="rebuild">Update leaderboard</button></div>
 </section>
@@ -274,7 +283,7 @@ $$("#nav button").forEach(b => b.onclick = () => tab(b.dataset.tab));
 function tab(t) {
   $$("#nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === t));
   $$("main section").forEach(s => s.classList.toggle("on", s.id === t));
-  if (t === "models") loadConn(); if (t === "results") { loadBoard(); loadReview(); } if (t === "settings") { loadCfg(); loadKeys(); }
+  if (t === "models") loadConn(); if (t === "results") loadBoard(); if (t === "review") loadReview(); if (t === "settings") { loadCfg(); loadKeys(); }
   history.replaceState(null, "", "#" + t);
 }
 
@@ -367,7 +376,7 @@ async function poll(force) {
     st.querySelector("em").textContent = j.running ? "Running" : j.code === null ? "Idle" : j.code === 0 ? "Finished" : "Stopped";
     $("#livebox").style.display = j.running ? "block" : "none"; $("#liveTitle").textContent = j.title; $("#liveLine").textContent = lastLine;
     $("#runAll").disabled = $("#runCustom").disabled = j.running;
-    if (!j.running && wasRunning) { refresh(); if ($("#results").classList.contains("on")) { loadBoard(); loadReview(); } }
+    if (!j.running && wasRunning) { refresh(); if ($("#results").classList.contains("on")) loadBoard(); loadReview(); }
     wasRunning = j.running;
   }
   timer = setTimeout(poll, j && j.running ? 1000 : 4000);
@@ -433,7 +442,8 @@ async function loadBoard() {
 async function loadReview() {
   const items = await api("/api/review").catch(() => null); if (!items) return;
   const done = items.filter(i => i.human_score != null).length;
-  $("#rvHead").textContent = items.length ? `Spot-check · ${done} of ${items.length} done` : "Spot-check";
+  $("#rvHead").textContent = items.length ? `Human review · ${done} of ${items.length} done` : "Human review";
+  $("#rvBadge").textContent = items.length - done ? items.length - done : "";
   $("#reviewList").innerHTML = items.map((it, n) => `<details class="rv"><summary><span class="tag ${it.human_score != null ? "ok" : ""}">${it.human_score != null ? "you: " + it.human_score : "to do"}</span>
     <b>${esc(it.test)}</b><span class="muted small grow">${esc(it.model)}</span><span class="small">judge ${it.score != null ? (it.score * 10).toFixed(1) : "-"}</span></summary>
     <div class="body"><div class="answer">${esc(it.answer)}</div><div class="small"><b>Judge:</b> ${esc(it.judge_summary)}</div>
@@ -503,7 +513,7 @@ function runScript(kind) {
 }
 
 refresh().then(() => { const t = location.hash.slice(1); if (t && $("#" + t)) tab(t); });
-poll(true); pollGpu(); setInterval(() => { if (!document.hidden) refresh(); }, 8000);
+poll(true); pollGpu(); loadReview(); setInterval(() => { if (!document.hidden) refresh(); }, 8000);
 </script>
 </body>
 </html>
