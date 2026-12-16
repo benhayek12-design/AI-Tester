@@ -192,19 +192,36 @@
     box-shadow:0 24px 60px rgba(0,0,0,.45), inset 0 0 0 1px rgba(0,0,0,.08); position:relative; overflow:hidden; }
   .spread::before { content:""; position:absolute; left:50%; top:0; bottom:0; width:40px; margin-left:-20px; pointer-events:none;
     background:linear-gradient(90deg, transparent, rgba(0,0,0,.10) 45%, rgba(0,0,0,.18) 50%, rgba(0,0,0,.10) 55%, transparent); }
-  .page { padding:26px 34px 20px; overflow:auto; background-image:repeating-linear-gradient(transparent 0 25px, rgba(59,130,246,.13) 25px 26px); background-attachment:local; }
+  .page { padding:28px 38px 24px 52px; overflow:auto; position:relative; --nbfs:15px;
+    background-image:linear-gradient(90deg, transparent 34px, rgba(220,38,38,.22) 34px, rgba(220,38,38,.22) 35px, transparent 35px); background-attachment:local; }
   .page.left { border-right:1px solid rgba(0,0,0,.06); }
   .page h3 { font-family:"Segoe Print","Bradley Hand","Comic Sans MS",cursive; font-size:17px; margin:0 0 4px; color:#7c2d12; }
   .page .meta { font-size:12px; color:#78716c; margin-bottom:14px; }
-  .page .ink { white-space:pre-wrap; font:14px/26px Georgia,"Times New Roman",serif; overflow-wrap:anywhere; }
+  .page .ink { white-space:pre-wrap; font:var(--nbfs)/1.7 Georgia,"Times New Roman",serif; overflow-wrap:anywhere; }
+  .rd { font:var(--nbfs)/1.7 Georgia,"Times New Roman",serif; max-width:68ch; overflow-wrap:anywhere; }
+  .rd p { margin:0 0 .8em; } .rd ul, .rd ol { margin:0 0 .8em; padding-left:1.4em; } .rd li { margin:.15em 0; }
+  .rd h4, .rd h5 { font:700 1.02em/1.4 system-ui,-apple-system,"Segoe UI",sans-serif; margin:1.1em 0 .35em; }
+  .rd h5 { font-size:.95em; opacity:.85; }
+  .rd blockquote { margin:0 0 .8em; padding:.2em 0 .2em .9em; border-left:3px solid rgba(124,45,18,.35); opacity:.9; }
+  .rd code { font:.86em ui-monospace,Menlo,Consolas,monospace; background:rgba(0,0,0,.06); padding:1px 5px; border-radius:4px; }
+  .rd table { border-collapse:collapse; margin:0 0 .9em; font-size:.9em; } .rd th, .rd td { border:1px solid rgba(0,0,0,.14); padding:4px 8px; text-align:left; vertical-align:top; }
+  .rd th { background:rgba(0,0,0,.04); } .rd hr { border:0; border-top:1px dashed rgba(0,0,0,.2); margin:1em 0; }
+  .rd .final { display:inline-block; margin:.4em 0 .8em; padding:4px 12px; border-radius:8px; background:rgba(22,163,74,.12); border:1px solid rgba(22,163,74,.35); font:600 .95em system-ui,sans-serif; }
+  .rd.thought { font-style:italic; color:#44403c; } .rd.thought code, .rd.thought pre { font-style:normal; }
+  .fcard { border:1px solid rgba(0,0,0,.14); border-radius:8px; margin:0 0 .9em; background:rgba(255,255,255,.45); overflow:hidden; }
+  .fcard > .fh { font:600 12.5px ui-monospace,Menlo,Consolas,monospace; padding:5px 10px; background:rgba(0,0,0,.05); border-bottom:1px solid rgba(0,0,0,.1); }
+  .fcard > .rd { padding:8px 12px 2px; max-width:none; font-size:.93em; }
+  .nb-size { display:flex; gap:4px; }
   .page.left .ink { font-style:italic; color:#44403c; }
   .page .none { color:#a8a29e; font-style:italic; font:14px/26px Georgia,serif; }
-  .page pre.code { font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace; background:rgba(0,0,0,.05); border-radius:6px; padding:10px 12px; margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere; font-style:normal; }
+  .page pre.code { font:calc(var(--nbfs) - 2px)/1.5 ui-monospace,Menlo,Consolas,monospace; background:rgba(0,0,0,.05); border-radius:6px; padding:10px 12px; margin:6px 0; white-space:pre-wrap; overflow-wrap:anywhere; font-style:normal; }
   .page .hrow { display:flex; align-items:flex-start; gap:12px; } .page .hrow h3 { flex:1; }
   .stamp { display:inline-block; flex:none; padding:4px 12px; border:2px solid currentColor; border-radius:8px; font:700 13px system-ui; transform:rotate(-3deg); }
   .stamp.good { color:#15803d; } .stamp.mid { color:#b45309; } .stamp.bad { color:#b91c1c; } .stamp.wait { color:#78716c; }
   .nb-foot { display:flex; justify-content:space-between; color:#d4d4d8; font-size:12.5px; }
   @media (prefers-color-scheme: dark) { .spread { background:#24211b; color:#ece7da; } .page .ink { color:#ece7da; } .page.left .ink { color:#d6d0c2; }
+    .rd.thought { color:#d6d0c2; } .rd code, .page pre.code { background:rgba(255,255,255,.07); } .rd th, .rd td { border-color:rgba(255,255,255,.15); }
+    .fcard { background:rgba(255,255,255,.03); border-color:rgba(255,255,255,.15); } .fcard > .fh { background:rgba(255,255,255,.06); }
     .page h3 { color:#fdba74; } .page .meta { color:#a8a29e; } }
   @media (max-width:760px) { .spread { grid-template-columns:1fr; } .spread::before { display:none; } }
 </style>
@@ -333,6 +350,7 @@
 <div id="modal"><div class="box"><div class="top"><b id="mTitle"></b><button class="b" id="mRaw">Raw</button><button class="b" id="mClose">Close</button></div><div class="bd" id="mBody"></div></div></div>
 <div id="book"><div class="nb">
   <div class="nb-top"><b id="bkName"></b><span class="grow"></span><select id="bkIndex"></select>
+    <span class="nb-size"><button class="b" id="bkSmaller" title="Smaller text">A−</button><button class="b" id="bkBigger" title="Bigger text">A+</button></span>
     <button class="b" id="bkPrev">‹ Prev</button><button class="b" id="bkNext">Next ›</button><button class="b" id="bkClose">Close</button></div>
   <div class="spread"><div class="page left" id="bkLeft"></div><div class="page right" id="bkRight"></div></div>
   <div class="nb-foot"><span>← → to turn pages · Esc to close</span><span id="bkWhere"></span></div>
@@ -664,6 +682,50 @@ async function loadBook(slug, keep) {
   const n = bookPages().length; if (!keep || (bkFollow && atEnd)) bkPage = Math.max(0, n - 1); bkPage = Math.min(bkPage, Math.max(0, n - 1));
   renderBook();
 }
+function nbInline(t) {
+  return esc(t).replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/(^|[\s(])\*([^*\s][^*]*)\*/g, "$1<i>$2</i>").replace(/(^|[\s(])_([^_\s][^_]*)_(?=[\s.,;:)!?]|$)/g, "$1<i>$2</i>")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<span style="border-bottom:1px dotted currentColor" title="$2">$1</span>');
+}
+function nbMd(text) {  /* readable notebook text: paragraphs, headings, lists, quotes, tables, code, the final answer */
+  const L = String(text).replace(/\r/g, "").split("\n"); let out = "", i = 0, para = [];
+  const flush = () => { if (para.length) out += `<p>${nbInline(para.join(" "))}</p>`; para = []; };
+  while (i < L.length) {
+    const l = L[i];
+    const fence = l.match(/^\s*(`{3,}|~{3,})/);
+    if (fence) { flush(); const b = []; i++; while (i < L.length && !L[i].trim().startsWith(fence[1])) b.push(L[i++]); i++;
+      out += `<pre class="code">${esc(b.join("\n"))}</pre>`; continue; }
+    if (/^\s*FINAL ANSWER\s*[:：]/i.test(l)) { flush(); let ans = l; if (!l.split(/[:：]/).slice(1).join(":").trim() && i + 1 < L.length) ans += " " + L[++i];
+      out += `<div class="final">${nbInline(ans.trim())}</div>`; i++; continue; }
+    if (/^\s*\|.*\|\s*$/.test(l)) { flush(); const rows = []; while (i < L.length && /^\s*\|.*\|\s*$/.test(L[i])) rows.push(L[i++].trim());
+      const cells = r => r.replace(/^\||\|$/g, "").split("|").map(c => c.trim());
+      out += "<table>" + rows.filter((r, k) => !(k === 1 && /^\|[\s:|-]+\|$/.test(r))).map((r, k) => `<tr>${cells(r).map(c => k ? `<td>${nbInline(c)}</td>` : `<th>${nbInline(c)}</th>`).join("")}</tr>`).join("") + "</table>"; continue; }
+    const turn = l.match(/^\s*--- turn (\d+) ---\s*$/); if (turn) { flush(); out += `<h5>Turn ${turn[1]}</h5>`; i++; continue; }
+    const h = l.match(/^\s*(#{1,6})\s+(.*)/); if (h) { flush(); const n = h[1].length <= 2 ? 4 : 5; out += `<h${n}>${nbInline(h[2])}</h${n}>`; i++; continue; }
+    if (/^\s*>/.test(l)) { flush(); const q = []; while (i < L.length && /^\s*>/.test(L[i])) q.push(L[i++].replace(/^\s*>\s?/, ""));
+      out += `<blockquote>${nbMd(q.join("\n"))}</blockquote>`; continue; }
+    if (/^\s*([-*_])\s*\1\s*\1[\s\1]*$/.test(l)) { flush(); out += "<hr>"; i++; continue; }
+    const li = /^\s*(?:[-*•+]|\d+[.)])\s+/;
+    if (li.test(l)) { flush(); const ordered = /^\s*\d/.test(l); out += ordered ? "<ol>" : "<ul>";
+      while (i < L.length && (li.test(L[i]) || (/^\s{2,}\S/.test(L[i]) && !li.test(L[i])))) {
+        if (li.test(L[i])) out += `<li>${nbInline(L[i].replace(li, ""))}`; else out += " " + nbInline(L[i].trim());
+        i++; if (i >= L.length || li.test(L[i]) || !/^\s{2,}\S/.test(L[i])) out += "</li>"; }
+      out += ordered ? "</ol>" : "</ul>"; continue; }
+    if (!l.trim()) flush(); else para.push(l.trim()); i++;
+  }
+  flush(); return out;
+}
+function nbRender(text, thought) {  /* ICM answers written as === FILE: path === blocks become file cards */
+  const parts = String(text).split(/^=== FILE: (.+?) ===[ \t]*$/m);
+  let html = parts[0].trim() ? `<div class="rd${thought ? " thought" : ""}">${nbMd(parts[0])}</div>` : "";
+  for (let k = 1; k < parts.length; k += 2) {
+    const body = parts[k + 1].replace(/^\s*```\w*\s*\n/, "").replace(/\n\s*```\s*$/, "");
+    html += `<div class="fcard"><div class="fh">📄 ${esc(parts[k])}</div><div class="rd">${/\.(md|txt)$/i.test(parts[k]) ? nbMd(body) : `<pre class="code">${esc(body.trim())}</pre>`}</div></div>`;
+  }
+  return html;
+}
+function nbSize(d) { const v = Math.max(12, Math.min(22, (+localStorage.getItem("nbfs") || 15) + d)); localStorage.setItem("nbfs", v);
+  for (const el of $$(".page")) el.style.setProperty("--nbfs", v + "px"); }
 function ink(t) {  /* prose in the notebook hand, ``` code blocks in a typewriter font */
   return String(t).split(/```[\w+-]*\n?/).map((part, i) => i % 2 ? `<pre class="code">${esc(part.replace(/\n$/, ""))}</pre>` : `<div class="ink">${esc(part.trim() ? part : "")}</div>`).join("");
 }
@@ -685,11 +747,12 @@ function renderBook() {
     || "No thinking was shown for this test.";
   const facts = p.live ? `writing now · ${ago((OF ? OF.now : Date.now() / 1000) - p.started)}` :
     [p.status, p.seconds != null ? p.seconds + " s" : "", p.tokens_per_s ? p.tokens_per_s + " tokens/s" : "", (p.finished || "").replace("T", " ")].filter(Boolean).join(" · ");
-  $("#bkLeft").innerHTML = `<h3>Thinking</h3><div class="meta">${esc(p.test)}</div>${p.thinking ? ink(p.thinking) : `<div class="none">${esc(noThink)}</div>`}`;
-  $("#bkRight").innerHTML = `<div class="hrow"><h3>${esc(p.title)}</h3>${stamp(p)}</div><div class="meta">${esc(facts)}</div>${p.answer ? ink(p.answer) : `<div class="none">${p.live ? "Not writing yet…" : esc(p.error || "No answer.")}</div>`}`;
+  $("#bkLeft").innerHTML = `<h3>Thinking</h3><div class="meta">${esc(p.test)}</div>${p.thinking ? nbRender(p.thinking, true) : `<div class="none">${esc(noThink)}</div>`}`;
+  $("#bkRight").innerHTML = `<div class="hrow"><h3>${esc(p.title)}</h3>${stamp(p)}</div><div class="meta">${esc(facts)}</div>${p.answer ? nbRender(p.answer, false) : `<div class="none">${p.live ? "Not writing yet…" : esc(p.error || "No answer.")}</div>`}`;
   if (p.live) { for (const id of ["#bkLeft", "#bkRight"]) { const el = $(id); el.scrollTop = el.scrollHeight; } }
 }
 function bookGo(i) { const n = bookPages().length; bkPage = Math.max(0, Math.min(n - 1, i)); bkFollow = bkPage === n - 1; renderBook(); $("#bkLeft").scrollTop = $("#bkRight").scrollTop = 0; }
+$("#bkSmaller").onclick = () => nbSize(-1); $("#bkBigger").onclick = () => nbSize(+1); nbSize(0);
 $("#bkPrev").onclick = () => bookGo(bkPage - 1); $("#bkNext").onclick = () => bookGo(bkPage + 1);
 $("#bkIndex").onchange = e => bookGo(+e.target.value);
 $("#bkClose").onclick = () => $("#book").classList.remove("on");
