@@ -166,6 +166,10 @@ class GpuGuard:
         self.cooldown_s = float(s.get("cooldown_between_tests_seconds", 10))
         self.max_continuous_s = float(s.get("max_continuous_minutes", 45)) * 60
         self.break_s = float(s.get("break_minutes", 5)) * 60
+        # With no sensor the guard cannot see heat, so it rests longer, on the clock alone.
+        self.blind_cooldown_s = float(s.get("no_sensor_cooldown_seconds", 30))
+        self.blind_max_continuous_s = float(s.get("no_sensor_max_continuous_minutes", 30)) * 60
+        self.blind_break_s = float(s.get("no_sensor_break_minutes", 10)) * 60
         self.max_thermal_retries = int(s.get("max_thermal_retries", 3))
         self.vram_warn_pct = float(s.get("vram_warn_percent", 95))
         self.gpus = s.get("gpu_indices") or None
@@ -278,18 +282,23 @@ class GpuGuard:
         self._work_started = time.monotonic()  # cooling counts as a break
 
     def before_test(self, first: bool = False) -> None:
-        """Gate each local test: forced break, cool-down, temperature pause."""
-        if not self.active:
+        """Gate each local test: forced break and cool-down (always, unless the guard is off), then a
+        temperature pause (only with a sensor). With no sensor the rests are the longer no_sensor_* ones."""
+        if not self.enabled:
             return
+        cooldown, max_work, rest = ((self.cooldown_s, self.max_continuous_s, self.break_s) if self.active
+                                    else (self.blind_cooldown_s, self.blind_max_continuous_s, self.blind_break_s))
         now = time.monotonic()
         if self._work_started is None:
             self._work_started = now
-        if now - self._work_started >= self.max_continuous_s:
-            self.say(f"    [gpu] {self.max_continuous_s / 60:.0f} min of continuous work: {self.break_s / 60:.0f} min break")
-            time.sleep(self.break_s)
+        if now - self._work_started >= max_work:
+            self.say(f"    [rest] {max_work / 60:.0f} min of continuous work: {rest / 60:.0f} min break")
+            time.sleep(rest)
             self._work_started = time.monotonic()
-        elif not first and self.cooldown_s > 0:
-            time.sleep(self.cooldown_s)
+        elif not first and cooldown > 0:
+            time.sleep(cooldown)
+        if not self.active:
+            return
         r = self.read()
         if r.ok and r.temp_c is not None and r.temp_c >= self.pause_c:
             self.wait_until(self.resume_c, f"{r.temp_c:.0f}°C >= pause {self.pause_c:.0f}°C")
@@ -303,7 +312,8 @@ class GpuGuard:
         if not self.enabled:
             return "GPU guard disabled (--no-gpu-guard)"
         if not self.active:
-            return "no GPU sensor found"
+            return (f"no GPU sensor found: resting on the clock instead, {self.blind_cooldown_s:.0f}s between tests and "
+                    f"{self.blind_break_s / 60:.0f} min every {self.blind_max_continuous_s / 60:.0f} min")
         return (f"GPU guard on ({self.backend}): warn {self.warn_c:.0f}°C, pause {self.pause_c:.0f}→{self.resume_c:.0f}°C, "
                 f"cut-off {self.critical_c:.0f}→{self.critical_resume_c:.0f}°C, cool-down {self.cooldown_s:.0f}s between tests")
 

@@ -43,7 +43,7 @@ def run(args, cfg) -> bool:
                 provider = make_provider(c, defaults)
                 try:
                     for t in tests_left:
-                        answer.run_one(c, provider, t, system, cfg, guard if guard.active else None, args)
+                        answer.run_one(c, provider, t, system, cfg, guard if guard.enabled else None, args)
                 finally:
                     provider.unload()  # ejected when its tests are done, or if the run stops or crashes
                     answer.say(f"Local model {c['name']}: unloaded")

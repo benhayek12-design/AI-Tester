@@ -13,6 +13,7 @@ stage and sub-stage with two fake contestants:
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -44,7 +45,9 @@ def main() -> int:
             "  - {name: Mock Shrug, provider: mock, model: dunno, behaviour: dunno, delay_s: 0.4, local: true}\n",
             encoding="utf-8")
         comp = (tmp / "_shared" / "competition.yaml").read_text(encoding="utf-8")
-        comp = comp.replace("provider: anthropic", "provider: mock").replace("fallbacks: default", "fallbacks: null")
+        # Whatever judge is configured (API, subscription...), the selftest uses the mock one.
+        comp = re.sub(r"(?m)^(judge:\n(?:[ \t#].*\n|\n)*?[ \t]+provider:)[ \t]*\S+", r"\1 mock", comp, count=1)
+        comp = comp.replace("fallbacks: default", "fallbacks: null")
         (tmp / "_shared" / "competition.yaml").write_text(comp, encoding="utf-8")
         (tmp / "stages" / "02_run" / "02_local" / "references" / "safety.yaml").write_text(
             "warn_c: 80\npause_c: 85\nresume_c: 70\ncritical_c: 90\ncritical_resume_c: 65\nmax_thermal_retries: 3\n"
